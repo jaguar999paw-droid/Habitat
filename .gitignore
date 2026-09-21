@@ -42,3 +42,7 @@ NEXT_AGENT_*.md
 *_HANDOFF*.md
 *_MEMORY*.md
 HABITAT_AGENT_BRIEF_LOCAL.md
+
+# Vim swap files
+*.swp
+*.swo
