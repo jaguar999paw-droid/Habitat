@@ -179,3 +179,30 @@ test('generateFullSong falls back per-section, keeps canonical shape, order pres
     for (const s of sections) { assert.ok(s.content); assert.equal(s.lyrics, s.content); assert.ok(s.key); }
   } finally { m.restore(); }
 });
+
+// ── P2-14 quality loop ───────────────────────────────────────────────────────
+const { applyQualityLoop } = require('../engine/qualityLoop');
+
+test('applyQualityLoop regenerates low-scoring sections once and keeps better version', async () => {
+  const sections = [
+    { key: 'a', type: 'verse', content: 'good line', lyrics: 'good line' },
+    { key: 'b', type: 'hook', content: 'weak', lyrics: 'weak' },
+  ];
+  const check = async (s) => ({ score: s.content.includes('strong') || s.content.includes('good') ? 90 : 30, scheme: ['A','A'] });
+  const regenerate = async (s) => ({ ...s, content: 'strong ' + s.content, lyrics: 'strong ' + s.content });
+  const { sections: out, quality } = await applyQualityLoop(sections, { check, regenerate, threshold: 60 });
+  assert.equal(out[0].content, 'good line');            // already good, untouched
+  assert.equal(quality[0].regenerated, false);
+  assert.ok(out[1].content.startsWith('strong'), 'low-scoring section regenerated');
+  assert.equal(quality[1].regenerated, true);
+  assert.equal(out.length, 2);                          // order + count preserved
+});
+
+test('applyQualityLoop never breaks generation when check/regenerate fail', async () => {
+  const sections = [{ key: 'x', type: 'verse', content: 'a', lyrics: 'a' }];
+  const { sections: out } = await applyQualityLoop(sections, {
+    check: async () => { throw new Error('ML offline'); },
+    regenerate: async () => { throw new Error('API down'); },
+  });
+  assert.deepEqual(out, sections);
+});

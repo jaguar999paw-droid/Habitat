@@ -125,7 +125,7 @@ app.post('/api/debug/prompt', async (req, res) => {
 // -- Generate Full Song --------------------------------------------------------------------
 app.post('/api/generate', async (req, res) => {
   try {
-    const { persona, message, structure, style, apiKey, provider = 'claude', model } = req.body;
+    const { persona, message, structure, style, apiKey, provider = 'claude', model, qualityLoop = true, qualityThreshold } = req.body;
     const key = resolveApiKey(apiKey, provider);
     if (!key) {
       const sections  = generateFallback({ persona, message, structure, style }).map(withAlias);
@@ -136,12 +136,33 @@ app.post('/api/generate', async (req, res) => {
       });
     }
 
-    const sections  = await generateFullSong({ structure, persona, message, style, apiKey: key, provider, model });
+    let sections  = await generateFullSong({ structure, persona, message, style, apiKey: key, provider, model });
+
+    // P2-14 quality loop: score via ML /hookbook/coherence + /scheme, regenerate
+    // sections below threshold once. No-op when ML is offline; never breaks output.
+    let quality = null;
+    if (qualityLoop && await mlReachable()) {
+      try {
+        const { applyQualityLoop } = require('../engine/qualityLoop');
+        const result = await applyQualityLoop(sections, {
+          threshold: Number(qualityThreshold) || Number(process.env.QUALITY_THRESHOLD) || 60,
+          check: mlCoherenceCheck,
+          regenerate: (section, previousSections) =>
+            generateSection({ section, persona, message, style, previousSections, apiKey: key, provider, model }),
+        });
+        sections = result.sections;
+        quality = result.quality;
+      } catch (e) { console.error('Quality loop skipped:', e.message); }
+    }
+
     const formatted = formatSong(sections);
 
     res.json({
       success: true, sections, song: formatted,
-      metadata: { archetype: persona.archetype, coreMessage: message.coreMessage, structure: structure.conflictType, language: persona.languageMix },
+      metadata: {
+        archetype: persona.archetype, coreMessage: message.coreMessage, structure: structure.conflictType, language: persona.languageMix,
+        ...(quality ? { quality } : {}),
+      },
     });
   } catch (err) {
     console.error('Generate error:', err);
@@ -290,6 +311,32 @@ app.use('/api/identity', identityRoutes);
 // These proxy to the Python ML service hookbook endpoints
 
 const ML_BASE = ML_URL;
+
+/** Is the ML service reachable right now? (quality loop is skipped when offline) */
+async function mlReachable() {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 600);
+    const r = await fetch(`${ML_BASE}/ml/health`, { signal: controller.signal });
+    clearTimeout(timer);
+    return r.ok;
+  } catch { return false; }
+}
+
+/** Per-section coherence + rhyme scheme via ML. Returns null when nothing to score. */
+async function mlCoherenceCheck(section) {
+  const lines = String(section.content ?? section.lyrics ?? '').split('\n').map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return null;
+  const [coh, scheme] = await Promise.all([
+    proxyToML('/hookbook/coherence', { lines }),
+    proxyToML('/hookbook/scheme', { lines }).catch(() => ({ scheme: null })),
+  ]);
+  return {
+    score: typeof coh?.score === 'number' ? coh.score : null,
+    notes: coh?.notes ?? null,
+    scheme: scheme?.scheme ?? coh?.scheme ?? null,
+  };
+}
 
 async function proxyToML(path, body) {
   const controller = new AbortController();

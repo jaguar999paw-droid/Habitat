@@ -66,10 +66,19 @@ if [ ! -d "$PROJECT_ROOT/frontend/node_modules" ]; then
     echo -e "  ${GREEN}✓ Frontend dependencies${NC} installed"
 fi
 
-# ML Service Python dependencies
+# ML Service Python dependencies (prefer a venv; only force system install as last resort)
 echo -e "  Installing ${YELLOW}ML service${NC} Python dependencies..."
 cd "$PROJECT_ROOT/ml-service"
-pip3 install -r requirements.txt --break-system-packages -q 2>/dev/null || echo "    (ML deps may already be installed)"
+if [ ! -d "$PROJECT_ROOT/.venv" ]; then
+    python3 -m venv "$PROJECT_ROOT/.venv" 2>/dev/null || true
+fi
+if [ -x "$PROJECT_ROOT/.venv/bin/pip" ]; then
+    "$PROJECT_ROOT/.venv/bin/pip" install -r requirements.txt -q 2>/dev/null || echo "    (ML deps may already be installed)"
+    ML_PYTHON="$PROJECT_ROOT/.venv/bin/python3"
+else
+    pip3 install -r requirements.txt -q 2>/dev/null || pip3 install -r requirements.txt -q --break-system-packages 2>/dev/null || echo "    (ML deps may already be installed)"
+    ML_PYTHON="python3"
+fi
 echo -e "  ${GREEN}✓ ML service dependencies${NC} ready"
 
 echo ""
@@ -93,55 +102,67 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# Start ML Service (port 3002)
-echo -e "${YELLOW}→${NC} Starting ML Service (port 3002)..."
+# ── Ports: env-configurable, auto-pick a free port if the default is taken ────
+port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && { exec 3>&- 3<&-; return 0; } || return 1; }
+pick_port() { local p="$1"; while port_in_use "$p"; do p=$((p + 1)); done; echo "$p"; }
+
+ML_PORT="$(pick_port "${ML_PORT:-3002}")"
+BACKEND_PORT="$(pick_port "${PORT:-${BACKEND_PORT:-3001}}")"
+FRONTEND_PORT="$(pick_port "${VITE_PORT:-${FRONTEND_PORT:-3000}}")"
+ML_URL="http://127.0.0.1:${ML_PORT}"
+BACKEND_URL="http://127.0.0.1:${BACKEND_PORT}"
+FRONTEND_URL="http://127.0.0.1:${FRONTEND_PORT}"
+echo -e "  Ports: frontend=${FRONTEND_PORT} backend=${BACKEND_PORT} ml=${ML_PORT}"
+
+# Start ML Service
+echo -e "${YELLOW}→${NC} Starting ML Service (port ${ML_PORT})..."
 cd "$PROJECT_ROOT/ml-service"
-python3 app.py > /tmp/sci-ml.log 2>&1 &
+ML_PORT="$ML_PORT" "${ML_PYTHON:-python3}" app.py > /tmp/sci-ml.log 2>&1 &
 ML_PID=$!
 echo -e "  ${GREEN}ML Service PID: $ML_PID${NC}"
 
-# Wait for ML service to be ready
+# Wait for ML service to be ready (non-fatal: engine degrades to rules)
 echo "  Waiting for ML service to initialize..."
+ML_READY=0
 for i in {1..30}; do
-    if curl -s http://localhost:3002/ml/health > /dev/null 2>&1; then
+    if curl -s "$ML_URL/ml/health" > /dev/null 2>&1; then
         echo -e "  ${GREEN}✓ ML Service ready${NC}"
+        ML_READY=1
         break
-    fi
-    if [ $i -eq 30 ]; then
-        echo -e "  ${RED}✗ ML Service failed to start (check /tmp/sci-ml.log)${NC}"
     fi
     sleep 1
 done
+[ "$ML_READY" -eq 1 ] || echo -e "  ${RED}✗ ML Service not ready (check /tmp/sci-ml.log) — continuing, engine falls back to rules${NC}"
 
 echo ""
 
-# Start Backend (port 3001)
-echo -e "${YELLOW}→${NC} Starting Backend (port 3001)..."
+# Start Backend
+echo -e "${YELLOW}→${NC} Starting Backend (port ${BACKEND_PORT})..."
 cd "$PROJECT_ROOT/backend"
-npm start > /tmp/sci-backend.log 2>&1 &
+PORT="$BACKEND_PORT" ML_URL="$ML_URL" npm start > /tmp/sci-backend.log 2>&1 &
 BACKEND_PID=$!
 echo -e "  ${GREEN}Backend PID: $BACKEND_PID${NC}"
 
-# Wait for backend to be ready
+# Wait for backend to be ready (health-gated)
 echo "  Waiting for backend to initialize..."
+BACKEND_READY=0
 for i in {1..20}; do
-    if curl -s http://localhost:3001/api/health > /dev/null 2>&1; then
-        HEALTH=$(curl -s http://localhost:3001/api/health | grep -o '"status":"[^"]*"')
+    if curl -s "$BACKEND_URL/api/health" > /dev/null 2>&1; then
+        HEALTH=$(curl -s "$BACKEND_URL/api/health" | grep -o '"status":"[^"]*"')
         echo -e "  ${GREEN}✓ Backend ready${NC} ($HEALTH)"
+        BACKEND_READY=1
         break
-    fi
-    if [ $i -eq 20 ]; then
-        echo -e "  ${RED}✗ Backend failed to start (check /tmp/sci-backend.log)${NC}"
     fi
     sleep 1
 done
+[ "$BACKEND_READY" -eq 1 ] || echo -e "  ${RED}✗ Backend failed to start (check /tmp/sci-backend.log)${NC}"
 
 echo ""
 
-# Start Frontend (port 3000)
-echo -e "${YELLOW}→${NC} Starting Frontend (port 3000)..."
+# Start Frontend
+echo -e "${YELLOW}→${NC} Starting Frontend (port ${FRONTEND_PORT})..."
 cd "$PROJECT_ROOT/frontend"
-npm run dev > /tmp/sci-frontend.log 2>&1 &
+VITE_PORT="$FRONTEND_PORT" VITE_API_TARGET="$BACKEND_URL" npm run dev > /tmp/sci-frontend.log 2>&1 &
 FRONTEND_PID=$!
 echo -e "  ${GREEN}Frontend PID: $FRONTEND_PID${NC}"
 
@@ -154,9 +175,9 @@ echo "════════════════════════�
 echo -e "${GREEN}✓ ALL SERVICES STARTED${NC}"
 echo "════════════════════════════════════════════════════════════════"
 echo ""
-echo -e "${BLUE}🌐 Frontend${NC}:   http://localhost:3000"
-echo -e "${BLUE}⚙️  Backend${NC}:    http://localhost:3001"
-echo -e "${BLUE}🤖 ML Service${NC}: http://localhost:3002"
+echo -e "${BLUE}🌐 Frontend${NC}:   ${FRONTEND_URL}"
+echo -e "${BLUE}⚙️  Backend${NC}:    ${BACKEND_URL}"
+echo -e "${BLUE}🤖 ML Service${NC}: ${ML_URL}"
 echo ""
 echo "Logs:"
 echo -e "  ML Service:  ${YELLOW}tail -f /tmp/sci-ml.log${NC}"

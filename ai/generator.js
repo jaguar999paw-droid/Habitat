@@ -96,21 +96,36 @@ async function* streamClaudeTokens(systemPrompt, userPrompt, apiKey, model, sign
 }
 
 async function callOpenAI(systemPrompt, userPrompt, apiKey) {
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({
-      model: process.env.HABITAT_OPENAI_MODEL || 'gpt-4o',
-      messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
-      max_tokens: 1024, temperature: 0.85,
-    }),
-  });
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({}));
-    throw new Error(`OpenAI API error: ${err.error?.message || response.statusText}`);
+  const body = {
+    model: process.env.HABITAT_OPENAI_MODEL || 'gpt-4o',
+    messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
+    max_tokens: 1024, temperature: 0.85,
+  };
+  let lastErr;
+  for (let attempt = 0; attempt <= 2; attempt++) {        // retry transient 429/5xx like Claude
+    try {
+      const response = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify(body),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        return data.choices[0]?.message?.content?.trim() || '';
+      }
+      const err = await response.json().catch(() => ({}));
+      lastErr = new Error(`OpenAI API error (${response.status}): ${err.error?.message || response.statusText}`);
+      lastErr.status = response.status;
+      if (!RETRYABLE.has(response.status) || attempt === 2) throw lastErr;
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+      lastErr = e;
+      if (e.status && !RETRYABLE.has(e.status)) throw e;
+      if (attempt === 2) throw e;
+    }
+    await sleep(backoffMs(attempt));
   }
-  const data = await response.json();
-  return data.choices[0]?.message?.content?.trim() || '';
+  throw lastErr;
 }
 
 /** Canonical section shape. */
