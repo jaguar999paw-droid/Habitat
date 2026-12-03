@@ -98,11 +98,14 @@ function planStructure(persona, message) {
       templateKeys.push('outro_resolution');
   }
 
+  templateKeys = applyEmotionWeighting(templateKeys, persona);
+
   const plan = templateKeys.map((key, index) => {
     const blueprint = SECTION_BLUEPRINTS[key];
     if (!blueprint) return null;
     return {
       index:       index + 1,
+      key,
       type:        blueprint.type,
       goal:        blueprint.goal,
       description: blueprint.description,
@@ -125,4 +128,4 @@ function planStructure(persona, message) {
   };
 }
 
-module.exports = { planStructure, SECTION_BLUEPRINTS, STRUCTURE_TEMPLATES };
+module.exports = { planStructure, applyEmotionWeighting, SECTION_BLUEPRINTS, STRUCTURE_TEMPLATES };

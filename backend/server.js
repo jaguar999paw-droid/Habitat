@@ -23,7 +23,8 @@ const path    = require('path');
 const fs      = require('fs');
 const os      = require('os');
 
-const { parseIdentity }    = require('../engine/identityParser');
+const { runAnalysis, PipelineError } = require('../engine/pipeline');
+const { DATA_DIR: SESSIONS_DIR, ML_URL, HOST, ALLOWED_ORIGINS, atomicWriteJson } = require('./config');
 const { buildPersona }     = require('../engine/personaBuilder');
 const { extractMessage }   = require('../engine/messageExtractor');
 const { planStructure }    = require('../engine/structurePlanner');
@@ -33,16 +34,27 @@ const { validateOverrides }         = require('../engine/identitySchema');
 const { detectPropertyTensions, applyTensionsToCraft, buildTensionSummary } = require('../engine/propertyTensionEngine');
 const { buildIdentityVector, computeDrift } = require('../engine/identityDrift');
 
-const { generateFullSong, generateSection, formatSong } = require('../ai/generator');
+const { generateFullSong, generateSection, formatSong, normalizeSection, streamClaudeTokens } = require('../ai/generator');
+const { buildSectionPrompt } = require('../ai/promptBuilder');
 const { generateFallback, generateSectionFallback, formatSong: formatFallback } = require('../engine/fallbackGenerator');
 
 const app  = express();
 const PORT = process.env.PORT || 3001;
 
-const SESSIONS_DIR = path.join(os.homedir(), '.habitat-sessions');
-if (!fs.existsSync(SESSIONS_DIR)) fs.mkdirSync(SESSIONS_DIR, { recursive: true });
+// Server-side API key (P2): env key is used when the request doesn't carry one.
+// A per-request body key always wins. Keys are never logged.
+let APP_VERSION = '0.0.0';
+try { APP_VERSION = require('../package.json').version || APP_VERSION; } catch { /* keep default */ }
 
-app.use(cors());
+const SERVER_API_KEY = process.env.ANTHROPIC_API_KEY || process.env.HABITAT_API_KEY || null;
+// Server-side key applies to Claude only; OpenAI requests need their own key.
+const resolveApiKey = (requestKey, provider = 'claude') => requestKey || (provider === 'openai' ? null : SERVER_API_KEY);
+
+const withAlias = s => ({ ...s, content: s.content ?? s.lyrics, lyrics: s.lyrics ?? s.content });
+
+app.use(cors({
+  origin: (origin, cb) => (!origin || ALLOWED_ORIGINS.includes(origin)) ? cb(null, true) : cb(new Error('Origin not allowed')),
+}));
 app.use(express.json({ limit: '2mb' }));
 
 // ── Health ────────────────────────────────────────────────────────────────────
@@ -51,10 +63,11 @@ app.get('/api/health', async (req, res) => {
   try {
     const controller = new AbortController();
     setTimeout(() => controller.abort(), 400);
-    const r = await fetch('http://localhost:3002/ml/health', { signal: controller.signal });
+    const r = await fetch(`${ML_URL}/ml/health`, { signal: controller.signal });
     if (r.ok) mlStatus = (await r.json()).status;
   } catch { /* ML offline */ }
-  res.json({ status: 'ok', version: '3.0.0', engine: 'Habitat Songwriting Engine', mlService: mlStatus });
+  // mlUsed reports truthfully whether the ML service is currently usable, not merely configured.
+  res.json({ status: 'ok', version: APP_VERSION, engine: 'Habitat Songwriting Engine', mlService: mlStatus, mlUsed: mlStatus === 'ok' });
 });
 
 // ── Analyze Identity ──────────────────────────────────────────────────────────
@@ -75,93 +88,47 @@ app.get('/api/health', async (req, res) => {
  */
 app.post('/api/analyze', async (req, res) => {
   try {
-    const { answers, overrides = {}, inferenceOverrides = {} } = req.body;
-    if (!answers || Object.keys(answers).length === 0)
-      return res.status(400).json({ error: 'No answers provided.' });
-
-    // ── Normalize overrides: map UI shorthand → schema canonical values ──────────
-    const PERSPECTIVE_MAP = { '1st': 'first', '2nd': 'second', '3rd': 'third' };
-    let normalizedOverrides = { ...overrides };
-    if (normalizedOverrides.perspective && PERSPECTIVE_MAP[normalizedOverrides.perspective]) {
-      normalizedOverrides = { ...normalizedOverrides, perspective: PERSPECTIVE_MAP[normalizedOverrides.perspective] };
-    }
-    // Alias back so rest of handler uses normalized copy
-    const ov = normalizedOverrides;
-
-    // Schema validation (after normalization)
-    const schemaCheck = validateOverrides(ov);
-    if (!schemaCheck.valid) {
-      return res.status(400).json({ error: 'Schema validation failed', schemaErrors: schemaCheck.errors });
-    }
-
-    const referenceProfile = answers.referenceText
-      ? analyzeReference(answers.referenceText)
-      : { hasReference: false };
-
-    const parsed      = await parseIdentity(answers, inferenceOverrides);
-    parsed.overrides  = ov;
-
-    const persona = buildPersona(parsed);
-    // ── Apply all cockpit ov to persona ────────────────────────────────
-    if (ov.energyValue  !== undefined) persona.energyValue  = ov.energyValue;
-    if (ov.archetype    !== undefined && ov.archetype !== null) persona.archetype = ov.archetype;
-    if (ov.perspective  !== undefined) persona.perspective  = ov.perspective;
-    if (ov.primaryEmotion !== undefined && ov.primaryEmotion !== null) persona.primaryEmotion = ov.primaryEmotion;
-    if (ov.languageMix  !== undefined && Array.isArray(ov.languageMix)) {
-      // Map array ['en','sw','sheng'] → persona.languageMix string for styleMapper
-      const LANG_LABELS = { en: 'English', sw: 'Kiswahili', sheng: 'Sheng' };
-      const labels = ov.languageMix.map(l => LANG_LABELS[l] || l);
-      persona.languageMix = labels.join(' + ');
-    }
-
-    const message   = extractMessage(parsed);
-
-    // v3: inject identityConfig into message so promptBuilder can access it
-    if (ov.identityConfig) message.identityConfig = ov.identityConfig;
-
-    const structure = planStructure(persona, message);
-
-    // v3: pass craft + identityConfig ov into mapStyle → style.craftConfig / style.identityConfig
-    const style = mapStyle(persona, {
-      rawness:        ov.rawness,
-      rhymeScheme:    ov.rhymeScheme || referenceProfile.rhymeScheme,
-      craft:          ov.craft          || {},
-      identityConfig: ov.identityConfig || null,
-    });
-
-    // Cross-property tension detection
-    const propertyTensions = detectPropertyTensions(ov, parsed);
-    const enhancedCraft    = applyTensionsToCraft(ov.craft || {}, propertyTensions);
-    const tensionSummary   = buildTensionSummary(propertyTensions);
-
-    // Re-apply style with tension-enhanced craft
-    const finalStyle = mapStyle(persona, {
-      rawness:        ov.rawness,
-      rhymeScheme:    ov.rhymeScheme || referenceProfile.rhymeScheme,
-      craft:          enhancedCraft,
-      identityConfig: ov.identityConfig || null,
-    });
-
-    res.json({
-      success: true,
-      parsed, persona, message, structure, style: finalStyle,
-      propertyTensions, tensionSummary,
-      referenceProfile,
-      mlUsed:       parsed.mlUsed,
-      mlConfidence: parsed.mlConfidence,
-    });
+    const { answers, overrides = {}, inferenceOverrides = {} } = req.body || {};
+    res.json(await runAnalysis({ answers, overrides, inferenceOverrides }));
   } catch (err) {
-    console.error('Analyze error:', err);
+    if (err instanceof PipelineError) return res.status(err.status).json({ error: err.message, schemaErrors: err.schemaErrors });
+    console.error('Analyze error:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
 
-// ── Generate Full Song ────────────────────────────────────────────────────────
+// ── Prompt Debug (P2) ─────────────────────────────────────────────────────────
+// POST /api/debug/prompt — run the analysis pipeline and return the fully
+// assembled system+user prompt for every planned section. No API key needed;
+// nothing is sent to any LLM. Body mirrors /api/analyze.
+app.post('/api/debug/prompt', async (req, res) => {
+  try {
+    const { answers, overrides = {}, inferenceOverrides = {}, previousSections = [] } = req.body || {};
+    const analysis = await runAnalysis({ answers, overrides, inferenceOverrides });
+    const { persona, message, structure, style } = analysis;
+    const sections = structure.sections.map((section) => {
+      const { systemPrompt, userPrompt } = buildSectionPrompt(section, persona, message, style, previousSections);
+      return { key: section.key, type: section.type, goal: section.goal, index: section.index, systemPrompt, userPrompt };
+    });
+    res.json({
+      success: true, sections,
+      persona, message, structure, style,
+      identityFrame: structure.sections.map(s => ({ key: s.key, type: s.type, goal: s.goal })),
+    });
+  } catch (err) {
+    if (err instanceof PipelineError) return res.status(err.status).json({ error: err.message, schemaErrors: err.schemaErrors });
+    console.error('Prompt debug error:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// -- Generate Full Song --------------------------------------------------------------------
 app.post('/api/generate', async (req, res) => {
   try {
     const { persona, message, structure, style, apiKey, provider = 'claude', model } = req.body;
-    if (!apiKey) {
-      const sections  = generateFallback({ persona, message, structure, style });
+    const key = resolveApiKey(apiKey, provider);
+    if (!key) {
+      const sections  = generateFallback({ persona, message, structure, style }).map(withAlias);
       const formatted = formatFallback(sections);
       return res.json({
         success: true, sections, song: formatted,
@@ -169,7 +136,7 @@ app.post('/api/generate', async (req, res) => {
       });
     }
 
-    const sections  = await generateFullSong({ structure, persona, message, style, apiKey, provider, model });
+    const sections  = await generateFullSong({ structure, persona, message, style, apiKey: key, provider, model });
     const formatted = formatSong(sections);
 
     res.json({
@@ -186,16 +153,17 @@ app.post('/api/generate', async (req, res) => {
 app.post('/api/section', async (req, res) => {
   try {
     const { section, persona, message, structure = {}, style, previousSections = [], apiKey, provider = 'claude', model, seed = 0 } = req.body;
-    if (!apiKey) {
+    const key = resolveApiKey(apiKey, provider);
+    if (!key) {
       const content = generateSectionFallback({ sectionType: section?.type, persona, message, structure });
-      return res.json({ success: true, section: { ...section, content, source: 'fallback' } });
+      return res.json({ success: true, section: { ...section, content, lyrics: content, source: 'fallback' } });
     }
 
     const styleWithSeed = seed > 0
       ? { ...style, seedHint: `Variation ${seed} — use a different angle, metaphor, or opening line.` }
       : style;
 
-    const generated = await generateSection({ section, persona, message, style: styleWithSeed, previousSections, apiKey, provider, model });
+    const generated = await generateSection({ section, persona, message, style: styleWithSeed, previousSections, apiKey: key, provider, model });
     res.json({ success: true, section: generated });
   } catch (err) {
     console.error('Section generation error:', err);
@@ -224,7 +192,7 @@ app.post('/api/save', (req, res) => {
       };
     }
 
-    fs.writeFileSync(filepath, JSON.stringify(session, null, 2));
+    atomicWriteJson(filepath, session);
     res.json({ success: true, id: timestamp, filename: `session-${timestamp}.json`, path: filepath });
   } catch (err) {
     console.error('Save error:', err);
@@ -260,6 +228,7 @@ app.post('/api/delta', (req, res) => {
   try {
     const { currentParsed, sessionId } = req.body;
     if (!sessionId) return res.json({ hasPrevious: false });
+    if (!/^\d{1,16}$/.test(String(sessionId))) return res.status(400).json({ error: 'Invalid sessionId' });
 
     const sessionFile = path.join(SESSIONS_DIR, `session-${sessionId}.json`);
     if (!fs.existsSync(sessionFile)) return res.json({ hasPrevious: false });
@@ -320,7 +289,7 @@ app.use('/api/identity', identityRoutes);
 // ── Hook Book Proxy Routes ─────────────────────────────────────────────────────
 // These proxy to the Python ML service hookbook endpoints
 
-const ML_BASE = process.env.ML_URL || 'http://localhost:3002';
+const ML_BASE = ML_URL;
 
 async function proxyToML(path, body) {
   const controller = new AbortController();
@@ -409,105 +378,67 @@ app.post('/api/hookbook/suggest', async (req, res) => {
 //        data: {error: str}  on failure
 //
 app.post('/api/section/stream', async (req, res) => {
-  const { section, persona, message, structure = {}, style, previousSections = [], apiKey, provider = 'claude', model, seed = 0 } = req.body;
+  const { section, persona, message, structure = {}, style, previousSections = [], apiKey, model, seed = 0 } = req.body || {};
+  const key = resolveApiKey(apiKey);
 
-  // SSE headers
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders();
 
-  const send = (obj) => {
-    if (!res.writableEnded) res.write(`data: ${JSON.stringify(obj)}\n\n`);
-  };
-
-  if (!apiKey) {
-    // Fallback: stream the fallback line-by-line with fake delay
-    try {
-      const { generateSectionFallback } = require('../engine/fallbackGenerator');
-      const content = generateSectionFallback({ sectionType: section?.type, persona, message, structure });
-      const lines = content.split('\n');
-      for (const line of lines) {
-        send({ token: line + '\n' });
-        await new Promise(r => setTimeout(r, 35));
-      }
-      send({ done: true, section: { ...section, content, source: 'fallback' } });
-    } catch (err) {
-      send({ error: err.message });
-    }
-    res.end();
-    return;
-  }
+  const send = (obj) => { if (!res.writableEnded) res.write(`data: ${JSON.stringify(obj)}\n\n`); };
+  const abort = new AbortController();
+  // SSE heartbeat: comment lines keep proxies/clients from timing out on slow first tokens.
+  const heartbeat = setInterval(() => { if (!res.writableEnded) res.write(': keep-alive\n\n'); }, Number(process.env.SSE_HEARTBEAT_MS) || 15000);
+  const stopHeartbeat = () => clearInterval(heartbeat);
+  res.on('close', () => { stopHeartbeat(); abort.abort(); });   // client went away -> stop paying for tokens
 
   try {
+    if (!section || !persona || !message || !style) throw new Error('section, persona, message and style are required');
+
+    if (!key) {                                     // keyless fallback, streamed line by line
+      const content = generateSectionFallback({ sectionType: section.type, persona, message, structure });
+      for (const line of content.split('\n')) { send({ token: line + '\n' }); await new Promise(r => setTimeout(r, 35)); }
+      send({ done: true, section: normalizeSection(section, content, 'fallback') });
+      stopHeartbeat();
+      return res.end();
+    }
+
     const styleWithSeed = seed > 0
       ? { ...style, seedHint: `Variation ${seed} — use a different angle, metaphor, or opening line.` }
       : style;
+    const { systemPrompt, userPrompt } = buildSectionPrompt(section, persona, message, styleWithSeed, previousSections);
 
-    // Build the prompt
-    const { buildSectionPrompt } = require('../ai/promptBuilder');
-    const { systemPrompt, userPrompt } = buildSectionPrompt({ section, persona, message, style: styleWithSeed, previousSections });
-
-    // Stream from Anthropic
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-        'anthropic-beta': 'messages-2023-12-15',
-      },
-      body: JSON.stringify({
-        model: model || 'claude-sonnet-4-6',
-        max_tokens: 1024,
-        stream: true,
-        system: systemPrompt,
-        messages: [{ role: 'user', content: userPrompt }],
-      }),
-    });
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      send({ error: err.error?.message || `HTTP ${response.status}` });
-      res.end();
-      return;
+    let full = '';
+    for await (const token of streamClaudeTokens(systemPrompt, userPrompt, key, model, abort.signal)) {
+      full += token;
+      send({ token });
     }
-
-    let fullContent = '';
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      const chunk = decoder.decode(value, { stream: true });
-      const lines = chunk.split('\n').filter(l => l.startsWith('data: '));
-      for (const line of lines) {
-        try {
-          const json = JSON.parse(line.slice(6));
-          if (json.type === 'content_block_delta' && json.delta?.type === 'text_delta') {
-            const token = json.delta.text;
-            fullContent += token;
-            send({ token });
-          }
-          if (json.type === 'message_stop') {
-            send({ done: true, section: { ...section, content: fullContent.trim(), source: 'api' } });
-          }
-        } catch { /* skip malformed chunks */ }
-      }
-    }
+    send({ done: true, section: normalizeSection(section, full.trim(), 'api') });
   } catch (err) {
-    send({ error: err.message });
+    if (err.name !== 'AbortError') send({ error: err.message });
   }
+  stopHeartbeat();
   res.end();
 });
 
-// ── Start ─────────────────────────────────────────────────────────────────────
-app.listen(PORT, () => {
-  console.log(`\n🎵 Habitat Songwriting Engine v3 — http://localhost:${PORT}`);
-  console.log(`   Craft layer: lyricsStyleEngine + identityConfig + altEgoEngine`);
-  console.log(`   ML Service:  http://localhost:3002`);
-  console.log(`   Sessions:    ${SESSIONS_DIR}\n`);
+// -- Error handling (JSON, no stack traces to clients) -------------------------------------
+app.use((err, req, res, next) => {                // eslint-disable-line no-unused-vars
+  if (err && err.message === 'Origin not allowed') return res.status(403).json({ error: 'Origin not allowed' });
+  if (err && err.type === 'entity.parse.failed')  return res.status(400).json({ error: 'Invalid JSON body' });
+  console.error('Unhandled error:', err && err.message);
+  if (res.headersSent) return next(err);
+  res.status(500).json({ error: 'Internal server error' });
 });
 
+// -- Start ---------------------------------------------------------------------------------
+if (require.main === module) {
+  app.listen(PORT, HOST, () => {
+    console.log(`\nHabitat Songwriting Engine v3 — http://${HOST}:${PORT}`);
+    console.log(`   ML Service: ${ML_URL}`);
+    console.log(`   Data dir:   ${SESSIONS_DIR}\n`);
+  });
+}
+
+module.exports = app;

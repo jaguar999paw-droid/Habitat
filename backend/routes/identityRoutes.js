@@ -15,7 +15,7 @@ const fs   = require('fs');
 const path = require('path');
 const os   = require('os');
 
-const IDENTITY_FILE = path.join(os.homedir(), '.habitat-sessions', 'identity.json');
+const IDENTITY_FILE = path.join(require('../config').DATA_DIR, 'identity.json');
 
 function loadIdentityStore() {
   try {
@@ -29,7 +29,7 @@ function loadIdentityStore() {
 function saveIdentityStore() {
   try {
     fs.mkdirSync(path.dirname(IDENTITY_FILE), { recursive: true });
-    fs.writeFileSync(IDENTITY_FILE, JSON.stringify(identityConfigStore, null, 2));
+    require('../config').atomicWriteJson(IDENTITY_FILE, identityConfigStore);
   } catch (e) { console.error('Identity persist error:', e.message); }
 }
 
@@ -347,13 +347,18 @@ router.post('/unbiased-assessment', (req, res) => {
 // Query params: sessionA=<timestamp>, sessionB=<timestamp>
 // If only sessionA is given, compares with the most recent session.
 const { computeDrift, getTrend } = require('../../engine/identityDrift');
-const SESSIONS_DIR = require('path').join(require('os').homedir(), '.habitat-sessions');
+const SESSIONS_DIR = require('../config').DATA_DIR;
 
 router.get('/drift', (req, res) => {
   try {
     const { sessionA, sessionB } = req.query;
     if (!sessionA) {
       return res.status(400).json({ error: 'sessionA query param is required' });
+    }
+    // Session ids are numeric timestamps; never let them shape a file path (no traversal).
+    const SESSION_ID_RE = /^\d{1,16}$/;
+    if (!SESSION_ID_RE.test(String(sessionA)) || (sessionB && !SESSION_ID_RE.test(String(sessionB)))) {
+      return res.status(400).json({ error: 'Invalid session id' });
     }
 
     const loadSession = (ts) => {

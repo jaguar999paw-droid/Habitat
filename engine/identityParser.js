@@ -98,24 +98,93 @@ function detectLanguageMix(text) {
 }
 
 // ── ML integration ───────────────────────────────────────────────────────────
+// Unified URL (ML_URL preferred, ML_SERVICE_URL legacy alias), warmup on first
+// call (wait for /ml/health to report ready), longer first-call timeout, and a
+// small circuit breaker so a dead ML service costs latency once, not per call.
+const ML_TIMEOUT_MS        = Number(process.env.ML_TIMEOUT_MS) || 1500;
+const ML_FIRST_TIMEOUT_MS  = Number(process.env.ML_FIRST_TIMEOUT_MS) || Math.max(ML_TIMEOUT_MS, 5000);
+const ML_BREAKER_THRESHOLD = Number(process.env.ML_BREAKER_THRESHOLD) || 3;
+const ML_BREAKER_COOLDOWN_MS = Number(process.env.ML_BREAKER_COOLDOWN_MS) || 30000;
+const ML_WARMUP_BUDGET_MS  = Number(process.env.ML_WARMUP_BUDGET_MS) || ML_FIRST_TIMEOUT_MS;
+
+let mlFailStreak  = 0;
+let mlCooldownUntil = 0;
+let mlWarmedUp    = false;
+
+function mlBaseUrl() { return process.env.ML_URL || process.env.ML_SERVICE_URL || 'http://localhost:3002'; }
+function mlBreakerOpen() { return mlFailStreak >= ML_BREAKER_THRESHOLD && Date.now() < mlCooldownUntil; }
+function recordMlFailure() {
+  mlFailStreak++;
+  mlWarmedUp = false;
+  if (mlFailStreak >= ML_BREAKER_THRESHOLD) mlCooldownUntil = Date.now() + ML_BREAKER_COOLDOWN_MS;
+}
+function recordMlSuccess() { mlFailStreak = 0; mlCooldownUntil = 0; }
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+
+/** Poll /ml/health until the model reports ready, bounded by budgetMs.
+ *  Polls while the service responds but isn't ready; a couple of pure network
+ *  errors (service not up yet) are tolerated, then we stop early. */
+async function waitForMlReady(budgetMs) {
+  const base = mlBaseUrl();
+  const deadline = Date.now() + budgetMs;
+  let netErrors = 0;
+  let attempts = 0;
+  while (Date.now() < deadline && attempts < 25) {
+    attempts++;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(50, Math.min(ML_TIMEOUT_MS, deadline - Date.now())));
+    try {
+      const res = await fetch(`${base}/ml/health`, { signal: controller.signal });
+      clearTimeout(timer);
+      netErrors = 0;                                  // something is listening
+      if (res.ok) {
+        const body = await res.json().catch(() => ({}));
+        const status = body.status || 'ok';
+        if (status === 'ok' || status === 'ready') return true;
+      }
+    } catch {
+      clearTimeout(timer);
+      if (++netErrors >= 2) return false;             // service isn't up; don't burn the budget
+    }
+    if (Date.now() + 150 >= deadline) break;
+    await sleepMs(150);
+  }
+  return false;
+}
+
 async function callMLService(text) {
-  const ML_URL = process.env.ML_SERVICE_URL || 'http://localhost:3002';
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 500);
+  if (mlBreakerOpen()) return null;
+  const base = mlBaseUrl();
+  const timeoutMs = mlWarmedUp ? ML_TIMEOUT_MS : ML_FIRST_TIMEOUT_MS;
   try {
-    const res = await fetch(`${ML_URL}/ml/analyze`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    return res.ok ? await res.json() : null;
+    if (!mlWarmedUp) {
+      const ready = await waitForMlReady(ML_WARMUP_BUDGET_MS);
+      if (!ready) { recordMlFailure(); return null; }
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let res;
+    try {
+      res = await fetch(`${base}/ml/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+        signal: controller.signal,
+      });
+    } finally { clearTimeout(timer); }
+    if (!res.ok) { recordMlFailure(); return null; }
+    const data = await res.json();
+    recordMlSuccess();
+    mlWarmedUp = true;
+    return data;
   } catch {
-    clearTimeout(timer);
+    recordMlFailure();
     return null;
   }
 }
+
+/** Test hook: reset ML circuit-breaker/warmup state. */
+function _resetMlState() { mlFailStreak = 0; mlCooldownUntil = 0; mlWarmedUp = false; }
 
 // ── Master parse (async, ML-aware) ──────────────────────────────────────────
 async function parseIdentity(userInputs, userOverrides = {}) {
@@ -129,7 +198,6 @@ async function parseIdentity(userInputs, userOverrides = {}) {
   let mlResult = null;
   try { mlResult = await callMLService(fullText); } catch { /**/ }
 
-  const mlUsed       = !!mlResult;
   const mlConfidence = mlResult?.confidence || 0;
   const semanticProfile = mlResult ? {
     emotionVector:         mlResult.emotions  || [],
@@ -137,15 +205,22 @@ async function parseIdentity(userInputs, userOverrides = {}) {
     traitScores:           mlResult.traits    || {},
   } : null;
 
-  const useMl = mlUsed && mlConfidence >= 0.4;
+  const useMl = !!mlResult && mlConfidence >= 0.4;
 
-  const emotions  = (useMl && semanticProfile.emotionVector.length)
+  // Which output fields (if any) are actually driven by ML — mlUsed must not overclaim.
+  const emotionsFromMl   = useMl && semanticProfile.emotionVector.length > 0;
+  const conflictsFromMl  = useMl && Object.keys(semanticProfile.conflictProbabilities).length > 0;
+  const traitsFromMl     = useMl && Object.keys(semanticProfile.traitScores).length > 0;
+  // mlUsed reports truthfully whether ML actually influenced any output field.
+  const mlUsed = emotionsFromMl || conflictsFromMl || traitsFromMl;
+
+  const emotions  = emotionsFromMl
     ? semanticProfile.emotionVector : ruleEmotions;
-  const conflicts = (useMl && Object.keys(semanticProfile.conflictProbabilities).length)
+  const conflicts = conflictsFromMl
     ? Object.entries(semanticProfile.conflictProbabilities)
         .sort(([,a],[,b]) => b-a).slice(0,3).map(([type,score]) => ({type,score}))
     : ruleConflicts;
-  const traits = (useMl && Object.keys(semanticProfile.traitScores).length)
+  const traits = traitsFromMl
     ? Object.entries(semanticProfile.traitScores).filter(([,s]) => s>0.4).map(([t]) => t)
     : ruleTraits;
 
@@ -230,4 +305,5 @@ function parseIdentitySync(userInputs, userOverrides = {}) {
 module.exports = {
   parseIdentity, parseIdentitySync,
   detectEmotions, detectConflicts, extractTraits, detectLanguageMix,
+  _resetMlState,
 };

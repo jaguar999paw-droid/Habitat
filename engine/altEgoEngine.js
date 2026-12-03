@@ -54,6 +54,16 @@ const BUILT_IN_ALTER_EGO_ARCHETYPES = [
   },
 ];
 
+/** Accepts an id ('the_ghost'), 'none'/null, or a (partial) object; returns a full alter ego or null. */
+function resolveAlterEgo(ref) {
+  if (!ref || ref === 'none') return null;
+  const id = typeof ref === 'string' ? ref : ref.id;
+  const builtIn = BUILT_IN_ALTER_EGO_ARCHETYPES.find(a => a.id === id);
+  if (typeof ref === 'string') return builtIn || null;
+  if (builtIn) return { ...builtIn, ...ref };
+  return ref.name ? ref : null;
+}
+
 function createAlterEgo({ name, tagline, description, voice, toneMods = {}, rhetoricalBias = [] }) {
   return {
     id: 'custom_' + name.toLowerCase().replace(/\s+/g, '_'),
@@ -89,4 +99,4 @@ function buildAlterEgoBlock(alterEgo) {
   return lines.join('\n') + '\n';
 }
 
-module.exports = { BUILT_IN_ALTER_EGO_ARCHETYPES, createAlterEgo, applyAlterEgo, buildAlterEgoBlock };
+module.exports = { BUILT_IN_ALTER_EGO_ARCHETYPES, resolveAlterEgo, createAlterEgo, applyAlterEgo, buildAlterEgoBlock };

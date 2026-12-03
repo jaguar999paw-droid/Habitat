@@ -10,7 +10,7 @@ const fs   = require('fs');
 const path = require('path');
 const os   = require('os');
 
-const HOOKBOOK_FILE = path.join(os.homedir(), '.habitat-sessions', 'hookbook.json');
+const HOOKBOOK_FILE = path.join(process.env.HABITAT_DATA_DIR || path.join(os.homedir(), '.habitat-sessions'), 'hookbook.json');
 
 function load() {
   try {

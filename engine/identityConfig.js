@@ -58,9 +58,40 @@ const IDENTITY_SECTION_MAP = {
   intro:                    'past.actual',
 };
 
-function buildIdentityFrameBlock(identityConfig, sectionBlueprintKey) {
-  const config  = Object.assign({}, DEFAULT_IDENTITY_CONFIG, identityConfig);
-  const mapping = IDENTITY_SECTION_MAP[sectionBlueprintKey];
+// Planned sections carry a `goal`; map it back to the blueprint key used by IDENTITY_SECTION_MAP.
+const GOAL_TO_KEY = {
+  establish_atmosphere: 'intro', recall_origin: 'verse_memory',
+  introduce_conflict: 'verse_introduce_conflict', expand_internal_struggle: 'verse_expand_struggle',
+  describe_external_pressure: 'verse_external_world', address_listener_directly: 'verse_address_listener',
+  prose_delivery: 'spoken_word', communal_echo: 'call_and_response',
+  express_core_question: 'hook_core_question', declare_identity: 'hook_declaration',
+  build_tension_before_hook: 'pre_hook', realization: 'bridge_realization',
+  surrender_or_acceptance: 'bridge_surrender', resolution_or_open_end: 'outro_resolution',
+};
+
+/** Accepts a blueprint key string or a planned section ({ key?, goal? }). */
+function resolveBlueprintKey(ref) {
+  if (!ref) return null;
+  if (typeof ref === 'string') return IDENTITY_SECTION_MAP[ref] ? ref : (GOAL_TO_KEY[ref] || null);
+  if (ref.key && IDENTITY_SECTION_MAP[ref.key]) return ref.key;
+  return GOAL_TO_KEY[ref.goal] || null;
+}
+
+const isPlainObject = v => v && typeof v === 'object' && !Array.isArray(v);
+/** Recursive merge: user values win, missing branches keep their defaults. Arrays are replaced. */
+function deepMerge(base, over) {
+  if (!isPlainObject(over)) return over === undefined ? base : over;
+  const out = isPlainObject(base) ? { ...base } : {};
+  for (const [k, v] of Object.entries(over)) {
+    if (v === undefined) continue;
+    out[k] = isPlainObject(v) ? deepMerge(out[k], v) : v;
+  }
+  return out;
+}
+
+function buildIdentityFrameBlock(identityConfig, sectionRef) {
+  const config  = deepMerge(DEFAULT_IDENTITY_CONFIG, identityConfig || {});
+  const mapping = IDENTITY_SECTION_MAP[resolveBlueprintKey(sectionRef)];
   if (!mapping) return '';
 
   const positions = Array.isArray(mapping) ? mapping : [mapping];
@@ -98,10 +129,7 @@ function buildIdentityFrameBlock(identityConfig, sectionBlueprintKey) {
     if (dirs[change.direction]) lines.push('CHANGE: ' + dirs[change.direction]);
   }
 
-  if (config.activeAlterEgo) {
-    lines.push('\nACTIVE ALTER EGO: ' + config.activeAlterEgo.name);
-    lines.push('This section is written THROUGH: ' + config.activeAlterEgo.description);
-  }
+  // Alter ego is rendered once, by altEgoEngine.buildAlterEgoBlock (avoids duplicate instructions).
 
   lines.push('--- END IDENTITY FRAME ---');
   return lines.join('\n') + '\n';
@@ -119,4 +147,4 @@ function getIdentityCompleteness(userInputs) {
   return { score, maxScore: 6, percentage: Math.round((score / 6) * 100) };
 }
 
-module.exports = { DEFAULT_IDENTITY_CONFIG, IDENTITY_SECTION_MAP, buildIdentityFrameBlock, getIdentityCompleteness };
+module.exports = { DEFAULT_IDENTITY_CONFIG, IDENTITY_SECTION_MAP, GOAL_TO_KEY, resolveBlueprintKey, deepMerge, buildIdentityFrameBlock, getIdentityCompleteness };

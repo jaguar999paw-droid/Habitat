@@ -1,184 +1,156 @@
 /**
- * generator.js
- * 
- * AI Layer — Section-by-section song generation using the Anthropic Claude API.
- * Uses structured prompts from promptBuilder.js — NO freeform generation.
- * 
- * Supports:
- * - Section-by-section generation (recommended)
- * - Single-pass full song generation (fallback)
- * - Provider abstraction (easy to swap to OpenAI)
+ * generator.js — AI layer. Section-by-section generation via structured prompts (no freeform).
+ * - Retries transient failures (429 / 5xx / 529) with exponential backoff.
+ * - One canonical section shape everywhere: { type, goal, index, key, content, lyrics, source }
+ *   (`lyrics` is kept as an alias of `content` for older UI code).
+ * - Provider abstraction (Claude default, OpenAI optional).
  */
+const { buildSectionPrompt } = require('./promptBuilder');
+const { generateSectionFallback } = require('../engine/fallbackGenerator');
 
-const { buildSectionPrompt, buildFullSongPrompt } = require('./promptBuilder');
-
-// ─── Provider Abstraction ──────────────────────────────────────────────────────
-
-/**
- * Call the Claude API (Anthropic)
- * @param {string} systemPrompt 
- * @param {string} userPrompt 
- * @param {string} apiKey 
- * @returns {Promise<string>}
- */
-// Valid Claude model strings as of April 2026
 const CLAUDE_MODELS = {
-  'claude-haiku-4-5-20251001': 'Haiku 4.5   — fastest, cheapest, good for drafts',
-  'claude-sonnet-4-6':         'Sonnet 4.6  — best balance of quality + cost (recommended)',
-  'claude-opus-4-6':           'Opus 4.6    — highest quality, requires Pro API tier',
+  'claude-haiku-5-5':  'Haiku 5.5  — fastest, cheapest, good for drafts',
+  'claude-sonnet-5-5': 'Sonnet 5.5 — best balance of quality + cost (default)',
+  'claude-opus-5-5':   'Opus 5.5   — highest quality',
 };
-const DEFAULT_CLAUDE_MODEL = 'claude-sonnet-4-6';
+const DEFAULT_CLAUDE_MODEL = process.env.HABITAT_DEFAULT_MODEL || 'claude-sonnet-5-5';
+const API_URL = 'https://api.anthropic.com/v1/messages';
+const RETRYABLE = new Set([429, 500, 502, 503, 504, 529]);
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const backoffMs = attempt => (Number(process.env.HABITAT_RETRY_BASE_MS) || 600) * 2 ** attempt * (0.75 + Math.random() * 0.5);
+
+async function apiError(response, model) {
+  const err  = await response.json().catch(() => ({}));
+  const msg  = err.error?.message || response.statusText;
+  const type = err.error?.type || '';
+  let out;
+  if (type === 'authentication_error' || /invalid x-api-key/i.test(msg)) out = new Error('Invalid API key — check the key you entered on the Landing screen.');
+  else if (type === 'permission_error' || response.status === 404) out = new Error(`Model "${model}" not available on your API tier. Try another model.`);
+  else if (type === 'overloaded_error' || response.status === 529) out = new Error('Anthropic API is overloaded. Wait a moment and try again.');
+  else if (response.status === 429) out = new Error('Rate limit hit. Wait a few seconds, then retry.');
+  else out = new Error(`Claude API error (${response.status}): ${msg}`);
+  out.status = response.status;
+  return out;
+}
+
+async function fetchClaude(body, apiKey, { signal, retries = 2 } = {}) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const response = await fetch(API_URL, {
+        method: 'POST', signal,
+        headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify(body),
+      });
+      if (response.ok) return response;
+      lastErr = await apiError(response, body.model);
+      if (!RETRYABLE.has(response.status) || attempt === retries) throw lastErr;
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+      lastErr = e;
+      if (e.status && !RETRYABLE.has(e.status)) throw e;     // permanent API error
+      if (attempt === retries) throw e;
+    }
+    await sleep(backoffMs(attempt));
+  }
+  throw lastErr;
+}
 
 async function callClaude(systemPrompt, userPrompt, apiKey, model) {
   const resolvedModel = model || DEFAULT_CLAUDE_MODEL;
-
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
-    method: 'POST',
-    headers: {
-      'Content-Type':      'application/json',
-      'x-api-key':         apiKey,
-      'anthropic-version': '2023-06-01',
-    },
-    body: JSON.stringify({
-      model:      resolvedModel,
-      max_tokens: 2048,
-      system:     systemPrompt,
-      messages: [{ role: 'user', content: userPrompt }],
-    }),
-  });
-
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({}));
-    const msg = err.error?.message || response.statusText;
-    const type = err.error?.type || '';
-
-    // Give actionable error messages
-    if (type === 'authentication_error' || msg.includes('invalid x-api-key')) {
-      throw new Error('Invalid API key — check the key you entered on the Landing screen.');
-    }
-    if (type === 'permission_error' || msg.includes('access') || msg.includes('not found')) {
-      throw new Error(`Model "${resolvedModel}" not available on your API tier. Try claude-sonnet-4-6 or claude-haiku-4-5-20251001 instead.`);
-    }
-    if (type === 'overloaded_error') {
-      throw new Error('Anthropic API is overloaded. Wait a moment and try again.');
-    }
-    if (response.status === 429) {
-      throw new Error('Rate limit hit. Wait a few seconds, then retry.');
-    }
-    throw new Error(`Claude API error (${response.status}): ${msg}`);
-  }
-
+  const response = await fetchClaude({
+    model: resolvedModel, max_tokens: 2048, system: systemPrompt,
+    messages: [{ role: 'user', content: userPrompt }],
+  }, apiKey);
   const data = await response.json();
   const text = data.content?.[0]?.text?.trim() || '';
   if (!text) throw new Error('Claude returned an empty response. Try regenerating.');
   return text;
 }
 
-/**
- * Call the OpenAI API (optional alternative)
- * @param {string} systemPrompt 
- * @param {string} userPrompt 
- * @param {string} apiKey 
- * @returns {Promise<string>}
- */
+/** Async generator yielding text tokens. Buffers partial SSE lines across network chunks. */
+async function* streamClaudeTokens(systemPrompt, userPrompt, apiKey, model, signal) {
+  const response = await fetchClaude({
+    model: model || DEFAULT_CLAUDE_MODEL, max_tokens: 1024, stream: true, system: systemPrompt,
+    messages: [{ role: 'user', content: userPrompt }],
+  }, apiKey, { signal });
+  const reader = response.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line.startsWith('data:')) continue;
+      let evt;
+      try { evt = JSON.parse(line.slice(5).trim()); } catch { continue; }
+      if (evt.type === 'content_block_delta' && evt.delta?.type === 'text_delta') yield evt.delta.text;
+      if (evt.type === 'error') throw new Error(evt.error?.message || 'Stream error');
+    }
+  }
+}
+
 async function callOpenAI(systemPrompt, userPrompt, apiKey) {
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
-    headers: {
-      'Content-Type':  'application/json',
-      'Authorization': `Bearer ${apiKey}`,
-    },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
-      model:    'gpt-4o',
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user',   content: userPrompt },
-      ],
-      max_tokens:  1024,
-      temperature: 0.85,
+      model: process.env.HABITAT_OPENAI_MODEL || 'gpt-4o',
+      messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }],
+      max_tokens: 1024, temperature: 0.85,
     }),
   });
-
   if (!response.ok) {
-    const err = await response.json();
+    const err = await response.json().catch(() => ({}));
     throw new Error(`OpenAI API error: ${err.error?.message || response.statusText}`);
   }
-
   const data = await response.json();
   return data.choices[0]?.message?.content?.trim() || '';
 }
 
-// ─── Core Generator ────────────────────────────────────────────────────────────
+/** Canonical section shape. */
+function normalizeSection(section = {}, content = '', source = 'api') {
+  const text = (content ?? '').toString();
+  return { type: section.type, goal: section.goal, index: section.index, key: section.key, content: text, lyrics: text, source };
+}
 
-/**
- * Generate a single song section
- * @param {object} params
- * @returns {Promise<{ type, goal, lyrics }>}
- */
 async function generateSection({ section, persona, message, style, previousSections = [], apiKey, provider = 'claude', model }) {
   const { systemPrompt, userPrompt } = buildSectionPrompt(section, persona, message, style, previousSections);
-
-  let lyrics;
-  if (provider === 'openai') {
-    lyrics = await callOpenAI(systemPrompt, userPrompt, apiKey);
-  } else {
-    lyrics = await callClaude(systemPrompt, userPrompt, apiKey, model);
-  }
-
-  return {
-    type:   section.type,
-    goal:   section.goal,
-    index:  section.index,
-    lyrics,
-  };
+  const text = provider === 'openai'
+    ? await callOpenAI(systemPrompt, userPrompt, apiKey)
+    : await callClaude(systemPrompt, userPrompt, apiKey, model);
+  return normalizeSection(section, text, 'api');
 }
 
-/**
- * Generate a complete song section-by-section
- * @param {object} params
- * @returns {Promise<Array<{ type, goal, lyrics }>>}
- */
 async function generateFullSong({ structure, persona, message, style, apiKey, provider = 'claude', model, onProgress }) {
-  const generatedSections = [];
-
+  const generated = [];
   for (const section of structure.sections) {
-    // Pass previously generated sections for narrative continuity
-    const generated = await generateSection({
-      section,
-      persona,
-      message,
-      style,
-      previousSections: generatedSections,
-      apiKey,
-      provider,
-      model,
-    });
-
-    generatedSections.push(generated);
-
-    // Optional progress callback for real-time UI updates
-    if (typeof onProgress === 'function') {
-      onProgress({
-        completed: generatedSections.length,
-        total:     structure.sections.length,
-        latest:    generated,
-      });
+    let s;
+    try {
+      s = await generateSection({ section, persona, message, style, previousSections: generated, apiKey, provider, model });
+    } catch (err) {
+      // Per-section failure falls back to the template for THIS section only;
+      // one bad section must not abort the whole song. Caller can inspect source==='fallback'.
+      if (err.name === 'AbortError') throw err;
+      const content = generateSectionFallback({ sectionType: section.type, persona, message, structure });
+      s = normalizeSection(section, content, 'fallback');
     }
+    generated.push(s);
+    if (typeof onProgress === 'function') onProgress({ completed: generated.length, total: structure.sections.length, latest: s });
   }
-
-  return generatedSections;
+  return generated;
 }
 
-/**
- * Format generated sections into a readable song string
- * @param {Array<{ type, goal, lyrics }>} sections 
- * @returns {string}
- */
 function formatSong(sections) {
-  return sections.map(s => {
-    const label = `[${s.type.toUpperCase()}]`;
-    return `${label}\n${s.lyrics}`;
-  }).join('\n\n');
+  return sections.map(s => `[${(s.type || 'section').toUpperCase()}]\n${s.content ?? s.lyrics ?? ''}`).join('\n\n');
 }
 
-module.exports = { generateSection, generateFullSong, formatSong };
+module.exports = {
+  CLAUDE_MODELS, DEFAULT_CLAUDE_MODEL,
+  generateSection, generateFullSong, formatSong, normalizeSection, streamClaudeTokens,
+};

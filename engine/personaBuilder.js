@@ -18,6 +18,15 @@ const ARCHETYPE_MAP = {
   place_identity:     'The Grounded',
 };
 
+// Numeric energy (0-100) <-> label. The label drives flow style; the number drives structure rules.
+const ENERGY_VALUE = { high: 85, 'medium-high': 68, medium: 50, low: 25 };
+function energyFromValue(v) {
+  if (v >= 75) return 'high';
+  if (v >= 60) return 'medium-high';
+  if (v >= 40) return 'medium';
+  return 'low';
+}
+
 // Fallback archetype when no conflict detected
 const DEFAULT_ARCHETYPE = 'The Observer';
 
@@ -114,6 +123,8 @@ function buildPersona(parsedIdentity) {
   const secondaryEmotions = emotions.slice(1, 3).map(e => e.emotion);
 
   return {
+    emotions,
+    energyValue: ENERGY_VALUE[energy] ?? 50,
     voice,
     archetype,
     tone,
@@ -128,4 +139,4 @@ function buildPersona(parsedIdentity) {
   };
 }
 
-module.exports = { buildPersona };
+module.exports = { buildPersona, energyFromValue, ENERGY_VALUE };
