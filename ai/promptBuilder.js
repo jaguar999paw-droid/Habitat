@@ -39,18 +39,22 @@ contains the material for an extraordinary song.
 Your job is to transform that material into structured music.`;
 
 function buildSectionPrompt(section, persona, message, style, previousSections = []) {
+  // Tolerate object-style call: buildSectionPrompt({ section, persona, message, style, previousSections })
+  if (arguments.length === 1 && section && section.section) {
+    ({ section, persona, message, style, previousSections = [] } = section);
+  }
   let contextBlock = '';
   if (previousSections.length > 0) {
     contextBlock = '\n\n--- PREVIOUSLY WRITTEN SECTIONS ---\n';
     contextBlock += previousSections.map(s =>
-      '[' + s.type.toUpperCase() + ' — ' + s.goal + ']\n' + s.lyrics
+      '[' + s.type.toUpperCase() + ' — ' + s.goal + ']\n' + (s.lyrics ?? s.content ?? '')
     ).join('\n\n');
     contextBlock += '\n--- END PREVIOUS SECTIONS ---';
   }
 
   const temporalBlock  = buildTemporalBlock(section, message);
   const identityBlock  = message.identityConfig
-    ? buildIdentityFrameBlock(message.identityConfig, section.goal || section.type)
+    ? buildIdentityFrameBlock(message.identityConfig, section)
     : '';
   const craftConfig    = style.craftConfig || {};
   const craftBlock     = buildCraftBlock(craftConfig, section.type);

@@ -2,7 +2,7 @@
  * App.jsx — v2.3 Root application component
  *
  * Flow:
- *   Step 0: Landing           — API key setup, provider selection
+ *   Step 0: Landing           — OPTIONAL AI key setup (keyless by default; AI applies only at final songwriting); provider selection
  *   Step 1: JournalPage       — Identity excavation (timed prompts + synthesis)  [SKIP available]
  *   Step 2: CockpitV5         — Unified 4-zone: Journal / Hooks / Identity / Charts
  *   Step 3: CockpitPreview    — Cinematic persona reveal

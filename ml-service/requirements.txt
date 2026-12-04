@@ -4,3 +4,6 @@ flask==3.0.3
 flask-cors==4.0.0
 numpy==1.26.4
 langdetect==1.0.9
+# Hook Book / suggestive writing: pronunciation + hyphenation dictionaries
+pronouncing==0.2.0
+pyphen==0.10.0

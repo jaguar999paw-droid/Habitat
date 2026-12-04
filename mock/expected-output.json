@@ -1,0 +1,867 @@
+{
+  "generatedAt": "2026-12-03T18:03:42.744Z",
+  "engine": "Habitat Songwriting Engine",
+  "aiUsed": false,
+  "aiRequired": false,
+  "note": "AI is optional; this entire artifact was produced keyless, offline, from seeded identity.",
+  "identityIn": {
+    "whoAreYouNot": "I am not the polished narrator my family expects. I am not fluent in my grief, not unscarred, not the version of myself I was at twenty who believed silence kept people safe. I am not loyal to my pain and I am not ashamed of my joy; both are mine, and I refuse to let anyone speak for either.",
+    "emotionalTruth": "I am tired, and still proud. I am lost in my own language, and still fighting for it. I carry my mother's voice in my chest like a second heartbeat, and sometimes it is not my own. I grieve what my brother lost, and I love him anyway. I am angry, and I am not sorry for the anger; I am hurt, and I refuse to call it nothing.",
+    "socialConflict": "People say I am too raw, too angry, too loud. My own family says I am singing my shadow. The city calls me a voice, and I do not always recognise my own song. Society tells me to forgive and move on; I am learning that forgiving is not forgetting, and that moving on is not the same as being done. The world wants a simple story; I live a contradiction.",
+    "mainIdea": "",
+    "referenceText": "I was born in a city that never sleeps\nAnd my mother hummed in three tongues\nI rise from the broken ground\nBecause the scar is where the light gets in\nI remember every name I have ever been called\nAnd I answer only to the one I chose\nLet them call me loud; I am listening\nTo the silence underneath my own voice"
+  },
+  "overridesIn": {
+    "rawness": 78,
+    "energyValue": 68,
+    "perspective": "first",
+    "primaryEmotion": "defiance",
+    "languageMix": [
+      "en",
+      "sw",
+      "sheng"
+    ],
+    "decisiveness": 64,
+    "attribution": 58,
+    "vulnerability_level": 82,
+    "identityConfig": {
+      "past": {
+        "actual": {
+          "description": "A child who learned early that my feelings were too much for the room.",
+          "anchors": [
+            "my mother's kitchen radio",
+            "the brother I lost",
+            "silence kept people safe",
+            "Nairobi in the rain"
+          ]
+        },
+        "alternative": {
+          "description": "The quiet, pleased version of me who would never have written a song.",
+          "enabled": true,
+          "anchors": [
+            "a life as a nurse",
+            "keeping my head down",
+            "never singing again"
+          ]
+        }
+      },
+      "present": {
+        "actual": {
+          "description": "Tired, proud, contradictory; in a relationship with my own honesty.",
+          "anchors": [
+            "angry AND kind",
+            "grieving AND grateful",
+            "fluent in my scars",
+            "learning Sheng again"
+          ]
+        },
+        "alternative": {
+          "description": "The singer I could become if I stopped apologising; the one I fear becoming if I never speak.",
+          "enabled": true,
+          "anchors": [
+            "a famous artist",
+            "someone who burns out",
+            "a ghost in my own song"
+          ]
+        }
+      },
+      "future": {
+        "projected": {
+          "description": "A songwriter who sings her contradictions without resolving them.",
+          "anchors": [
+            "songs that earn their existence",
+            "a language others finally learn",
+            "a daughter who knows she was loved"
+          ]
+        },
+        "alternative": {
+          "description": "The version that sold out, or the one that vanished into silence.",
+          "enabled": true,
+          "anchors": [
+            "fame that flattens me",
+            "silence again"
+          ]
+        }
+      },
+      "activeTensions": [
+        "past_actual_to_now_actual",
+        "now_actual_to_now_alternative",
+        "now_actual_to_future_projected"
+      ],
+      "markers": {
+        "place": "Nairobi",
+        "era": null,
+        "event": null,
+        "person": "my mother",
+        "object": "my mother's kitchen radio"
+      },
+      "controls": {
+        "contradiction": {
+          "enabled": true,
+          "decisiveness": 64
+        },
+        "change": {
+          "enabled": true,
+          "direction": "forward"
+        },
+        "absolution": {
+          "seeking": false,
+          "granted": false,
+          "from_whom": "self"
+        },
+        "attribution": {
+          "internal": 58,
+          "external": 42
+        }
+      },
+      "activeAlterEgo": null
+    }
+  },
+  "parsedIdentity": {
+    "rawInputs": {
+      "whoAreYouNot": "I am not the polished narrator my family expects. I am not fluent in my grief, not unscarred, not the version of myself I was at twenty who believed silence kept people safe. I am not loyal to my pain and I am not ashamed of my joy; both are mine, and I refuse to let anyone speak for either.",
+      "emotionalTruth": "I am tired, and still proud. I am lost in my own language, and still fighting for it. I carry my mother's voice in my chest like a second heartbeat, and sometimes it is not my own. I grieve what my brother lost, and I love him anyway. I am angry, and I am not sorry for the anger; I am hurt, and I refuse to call it nothing.",
+      "socialConflict": "People say I am too raw, too angry, too loud. My own family says I am singing my shadow. The city calls me a voice, and I do not always recognise my own song. Society tells me to forgive and move on; I am learning that forgiving is not forgetting, and that moving on is not the same as being done. The world wants a simple story; I live a contradiction.",
+      "mainIdea": "",
+      "referenceText": "I was born in a city that never sleeps\nAnd my mother hummed in three tongues\nI rise from the broken ground\nBecause the scar is where the light gets in\nI remember every name I have ever been called\nAnd I answer only to the one I chose\nLet them call me loud; I am listening\nTo the silence underneath my own voice"
+    },
+    "emotions": [
+      {
+        "emotion": "sadness",
+        "intensity": 1
+      },
+      {
+        "emotion": "defiance",
+        "intensity": 0.75
+      },
+      {
+        "emotion": "longing",
+        "intensity": 0.75
+      },
+      {
+        "emotion": "joy",
+        "intensity": 0.75
+      },
+      {
+        "emotion": "confusion",
+        "intensity": 0.42857142857142855
+      },
+      {
+        "emotion": "anger",
+        "intensity": 0.375
+      },
+      {
+        "emotion": "pride",
+        "intensity": 0.375
+      }
+    ],
+    "conflicts": [
+      {
+        "type": "identity_rejection",
+        "excerpt": "I am not"
+      },
+      {
+        "type": "external_judgment",
+        "excerpt": "People say"
+      },
+      {
+        "type": "stagnation",
+        "excerpt": "same"
+      },
+      {
+        "type": "duality",
+        "excerpt": "both"
+      },
+      {
+        "type": "ancestral_tension",
+        "excerpt": "family"
+      }
+    ],
+    "traits": [
+      "assertive",
+      "wounded"
+    ],
+    "languageMix": {
+      "sheng": false,
+      "kiswahili": false,
+      "english": true,
+      "shengConfidence": 0
+    },
+    "wordCount": 264,
+    "timestamp": "2026-12-03T18:03:42.727Z",
+    "mlUsed": false,
+    "mlConfidence": 0,
+    "semanticProfile": null,
+    "propertyConfidence": {
+      "primary_emotion": 1,
+      "secondary_emotions": 0.7,
+      "dominant_conflict": 0.8,
+      "language_mix": 0.6,
+      "temporal_dominant": 0.85,
+      "logical_relation": 0.9,
+      "archetype": 0.75,
+      "traits": 0.8
+    },
+    "temporalProfile": {
+      "temporal": {
+        "layers": {
+          "past": [
+            "i am not fluent in my grief, not unscarred, not the version of myself i was at twenty who believed silence kept people safe",
+            "i was born in a city that never sleeps\nand my mother hummed in three tongues\ni rise from the broken ground\nbecause the scar is where the light gets in\ni remember every name i have ever been called\nand i answer only to the one i chose\nlet them call me loud; i am listening\nto the silence underneath my own voice"
+          ],
+          "present": [
+            "i am not the polished narrator my family expects",
+            "i am not fluent in my grief, not unscarred, not the version of myself i was at twenty who believed silence kept people safe",
+            "i am not loyal to my pain and i am not ashamed of my joy; both are mine, and i refuse to let anyone speak for either",
+            "i am tired, and still proud",
+            "i am lost in my own language, and still fighting for it",
+            "i carry my mother's voice in my chest like a second heartbeat, and sometimes it is not my own",
+            "i am angry, and i am not sorry for the anger; i am hurt, and i refuse to call it nothing",
+            "people say i am too raw, too angry, too loud",
+            "my own family says i am singing my shadow",
+            "society tells me to forgive and move on; i am learning that forgiving is not forgetting, and that moving on is not the same as being done",
+            "i was born in a city that never sleeps\nand my mother hummed in three tongues\ni rise from the broken ground\nbecause the scar is where the light gets in\ni remember every name i have ever been called\nand i answer only to the one i chose\nlet them call me loud; i am listening\nto the silence underneath my own voice"
+          ],
+          "future": []
+        },
+        "counts": {
+          "past": 2,
+          "present": 11,
+          "future": 0
+        },
+        "dominant": "present",
+        "spread": 2,
+        "hasFullArc": false
+      },
+      "logicalRelation": {
+        "relation": "CONTRADICTION",
+        "confidence": 0.9
+      },
+      "conflictScore": 1,
+      "temporalSummary": "Past self present (2 ref) | Present speaking (11 stmt) | Relation: CONTRADICTION (90%) | Conflict score: 100/100",
+      "sectionRecommendations": [
+        {
+          "type": "hook_declaration",
+          "reason": "CONTRADICTION forces declarative hook",
+          "priority": 0
+        },
+        {
+          "type": "verse_memory",
+          "reason": "past temporal layer detected",
+          "priority": 1
+        }
+      ]
+    },
+    "overrides": {
+      "rawness": 78,
+      "energyValue": 68,
+      "perspective": "first",
+      "primaryEmotion": "defiance",
+      "languageMix": [
+        "en",
+        "sw",
+        "sheng"
+      ],
+      "decisiveness": 64,
+      "attribution": 58,
+      "vulnerability_level": 82,
+      "identityConfig": {
+        "past": {
+          "actual": {
+            "description": "A child who learned early that my feelings were too much for the room.",
+            "anchors": [
+              "my mother's kitchen radio",
+              "the brother I lost",
+              "silence kept people safe",
+              "Nairobi in the rain"
+            ]
+          },
+          "alternative": {
+            "description": "The quiet, pleased version of me who would never have written a song.",
+            "enabled": true,
+            "anchors": [
+              "a life as a nurse",
+              "keeping my head down",
+              "never singing again"
+            ]
+          }
+        },
+        "present": {
+          "actual": {
+            "description": "Tired, proud, contradictory; in a relationship with my own honesty.",
+            "anchors": [
+              "angry AND kind",
+              "grieving AND grateful",
+              "fluent in my scars",
+              "learning Sheng again"
+            ]
+          },
+          "alternative": {
+            "description": "The singer I could become if I stopped apologising; the one I fear becoming if I never speak.",
+            "enabled": true,
+            "anchors": [
+              "a famous artist",
+              "someone who burns out",
+              "a ghost in my own song"
+            ]
+          }
+        },
+        "future": {
+          "projected": {
+            "description": "A songwriter who sings her contradictions without resolving them.",
+            "anchors": [
+              "songs that earn their existence",
+              "a language others finally learn",
+              "a daughter who knows she was loved"
+            ]
+          },
+          "alternative": {
+            "description": "The version that sold out, or the one that vanished into silence.",
+            "enabled": true,
+            "anchors": [
+              "fame that flattens me",
+              "silence again"
+            ]
+          }
+        },
+        "activeTensions": [
+          "past_actual_to_now_actual",
+          "now_actual_to_now_alternative",
+          "now_actual_to_future_projected"
+        ],
+        "markers": {
+          "place": "Nairobi",
+          "era": null,
+          "event": null,
+          "person": "my mother",
+          "object": "my mother's kitchen radio"
+        },
+        "controls": {
+          "contradiction": {
+            "enabled": true,
+            "decisiveness": 64
+          },
+          "change": {
+            "enabled": true,
+            "direction": "forward"
+          },
+          "absolution": {
+            "seeking": false,
+            "granted": false,
+            "from_whom": "self"
+          },
+          "attribution": {
+            "internal": 58,
+            "external": 42
+          }
+        },
+        "activeAlterEgo": null
+      }
+    }
+  },
+  "persona": {
+    "emotions": [
+      {
+        "emotion": "sadness",
+        "intensity": 1
+      },
+      {
+        "emotion": "defiance",
+        "intensity": 0.75
+      },
+      {
+        "emotion": "longing",
+        "intensity": 0.75
+      },
+      {
+        "emotion": "joy",
+        "intensity": 0.75
+      },
+      {
+        "emotion": "confusion",
+        "intensity": 0.42857142857142855
+      },
+      {
+        "emotion": "anger",
+        "intensity": 0.375
+      },
+      {
+        "emotion": "pride",
+        "intensity": 0.375
+      }
+    ],
+    "energyValue": 68,
+    "voice": "direct speaker",
+    "archetype": "The Defiant",
+    "tone": "melancholic, tender",
+    "energy": "medium-high",
+    "perspective": "first",
+    "languageMix": "English + Kiswahili + Sheng",
+    "primaryEmotion": "defiance",
+    "secondaryEmotions": [
+      "defiance",
+      "longing"
+    ],
+    "dominantConflict": "identity_rejection",
+    "allConflicts": [
+      "identity_rejection",
+      "external_judgment",
+      "stagnation",
+      "duality",
+      "ancestral_tension"
+    ],
+    "traits": [
+      "assertive",
+      "wounded"
+    ]
+  },
+  "message": {
+    "coreMessage": "I am defining myself on my own terms, not yours.",
+    "subThemes": [
+      "selfImage",
+      "rejection",
+      "conflict",
+      "society",
+      "love",
+      "place"
+    ],
+    "temporalProfile": {
+      "temporal": {
+        "layers": {
+          "past": [
+            "i am not fluent in my grief, not unscarred, not the version of myself i was at twenty who believed silence kept people safe",
+            "i was born in a city that never sleeps\nand my mother hummed in three tongues\ni rise from the broken ground\nbecause the scar is where the light gets in\ni remember every name i have ever been called\nand i answer only to the one i chose\nlet them call me loud; i am listening\nto the silence underneath my own voice"
+          ],
+          "present": [
+            "i am not the polished narrator my family expects",
+            "i am not fluent in my grief, not unscarred, not the version of myself i was at twenty who believed silence kept people safe",
+            "i am not loyal to my pain and i am not ashamed of my joy; both are mine, and i refuse to let anyone speak for either",
+            "i am tired, and still proud",
+            "i am lost in my own language, and still fighting for it",
+            "i carry my mother's voice in my chest like a second heartbeat, and sometimes it is not my own",
+            "i am angry, and i am not sorry for the anger; i am hurt, and i refuse to call it nothing",
+            "people say i am too raw, too angry, too loud",
+            "my own family says i am singing my shadow",
+            "society tells me to forgive and move on; i am learning that forgiving is not forgetting, and that moving on is not the same as being done",
+            "i was born in a city that never sleeps\nand my mother hummed in three tongues\ni rise from the broken ground\nbecause the scar is where the light gets in\ni remember every name i have ever been called\nand i answer only to the one i chose\nlet them call me loud; i am listening\nto the silence underneath my own voice"
+          ],
+          "future": []
+        },
+        "counts": {
+          "past": 2,
+          "present": 11,
+          "future": 0
+        },
+        "dominant": "present",
+        "spread": 2,
+        "hasFullArc": false
+      },
+      "logicalRelation": {
+        "relation": "CONTRADICTION",
+        "confidence": 0.9
+      },
+      "conflictScore": 1,
+      "temporalSummary": "Past self present (2 ref) | Present speaking (11 stmt) | Relation: CONTRADICTION (90%) | Conflict score: 100/100",
+      "sectionRecommendations": [
+        {
+          "type": "hook_declaration",
+          "reason": "CONTRADICTION forces declarative hook",
+          "priority": 0
+        },
+        {
+          "type": "verse_memory",
+          "reason": "past temporal layer detected",
+          "priority": 1
+        }
+      ]
+    },
+    "identityConfig": {
+      "past": {
+        "actual": {
+          "description": "A child who learned early that my feelings were too much for the room.",
+          "anchors": [
+            "my mother's kitchen radio",
+            "the brother I lost",
+            "silence kept people safe",
+            "Nairobi in the rain"
+          ]
+        },
+        "alternative": {
+          "description": "The quiet, pleased version of me who would never have written a song.",
+          "enabled": true,
+          "anchors": [
+            "a life as a nurse",
+            "keeping my head down",
+            "never singing again"
+          ]
+        }
+      },
+      "present": {
+        "actual": {
+          "description": "Tired, proud, contradictory; in a relationship with my own honesty.",
+          "anchors": [
+            "angry AND kind",
+            "grieving AND grateful",
+            "fluent in my scars",
+            "learning Sheng again"
+          ]
+        },
+        "alternative": {
+          "description": "The singer I could become if I stopped apologising; the one I fear becoming if I never speak.",
+          "enabled": true,
+          "anchors": [
+            "a famous artist",
+            "someone who burns out",
+            "a ghost in my own song"
+          ]
+        }
+      },
+      "future": {
+        "projected": {
+          "description": "A songwriter who sings her contradictions without resolving them.",
+          "anchors": [
+            "songs that earn their existence",
+            "a language others finally learn",
+            "a daughter who knows she was loved"
+          ]
+        },
+        "alternative": {
+          "description": "The version that sold out, or the one that vanished into silence.",
+          "enabled": true,
+          "anchors": [
+            "fame that flattens me",
+            "silence again"
+          ]
+        }
+      },
+      "activeTensions": [
+        "past_actual_to_now_actual",
+        "now_actual_to_now_alternative",
+        "now_actual_to_future_projected"
+      ],
+      "markers": {
+        "place": "Nairobi",
+        "era": null,
+        "event": null,
+        "person": "my mother",
+        "object": "my mother's kitchen radio"
+      },
+      "controls": {
+        "contradiction": {
+          "enabled": true,
+          "decisiveness": 64
+        },
+        "change": {
+          "enabled": true,
+          "direction": "forward"
+        },
+        "absolution": {
+          "seeking": false,
+          "granted": false,
+          "from_whom": "self"
+        },
+        "attribution": {
+          "internal": 58,
+          "external": 42
+        }
+      },
+      "activeAlterEgo": null
+    }
+  },
+  "unbiasedAssessment": {
+    "scorecard": {
+      "authenticity": 51,
+      "consistency": 67,
+      "depth": 68,
+      "nuance": 57
+    },
+    "bias": {
+      "selfFlattery": "low",
+      "shadowDenial": "low",
+      "narrativeStability": "coherent"
+    },
+    "overall": 61,
+    "status": "developing"
+  },
+  "structure": {
+    "sections": [
+      {
+        "index": 1,
+        "key": "verse_memory",
+        "type": "verse",
+        "goal": "recall_origin",
+        "description": "Reference a formative memory or moment of identity formation.",
+        "lines": 6,
+        "tone": "melancholic, tender",
+        "perspective": "first",
+        "energy": "medium-high",
+        "languageMix": "English + Kiswahili + Sheng"
+      },
+      {
+        "index": 2,
+        "key": "verse_introduce_conflict",
+        "type": "verse",
+        "goal": "introduce_conflict",
+        "description": "Set the scene. Introduce who is speaking and what tension exists.",
+        "lines": 8,
+        "tone": "melancholic, tender",
+        "perspective": "first",
+        "energy": "medium-high",
+        "languageMix": "English + Kiswahili + Sheng"
+      },
+      {
+        "index": 3,
+        "key": "hook_declaration",
+        "type": "hook",
+        "goal": "declare_identity",
+        "description": "A bold, repeatable statement of who the speaker is.",
+        "lines": 4,
+        "tone": "melancholic, tender",
+        "perspective": "first",
+        "energy": "medium-high",
+        "languageMix": "English + Kiswahili + Sheng"
+      },
+      {
+        "index": 4,
+        "key": "verse_expand_struggle",
+        "type": "verse",
+        "goal": "expand_internal_struggle",
+        "description": "Go deeper into the internal world. Show contradictions.",
+        "lines": 8,
+        "tone": "melancholic, tender",
+        "perspective": "first",
+        "energy": "medium-high",
+        "languageMix": "English + Kiswahili + Sheng"
+      },
+      {
+        "index": 5,
+        "key": "hook_declaration",
+        "type": "hook",
+        "goal": "declare_identity",
+        "description": "A bold, repeatable statement of who the speaker is.",
+        "lines": 4,
+        "tone": "melancholic, tender",
+        "perspective": "first",
+        "energy": "medium-high",
+        "languageMix": "English + Kiswahili + Sheng"
+      },
+      {
+        "index": 6,
+        "key": "bridge_realization",
+        "type": "bridge",
+        "goal": "realization",
+        "description": "A shift in perspective — the speaker sees something differently.",
+        "lines": 6,
+        "tone": "melancholic, tender",
+        "perspective": "first",
+        "energy": "medium-high",
+        "languageMix": "English + Kiswahili + Sheng"
+      },
+      {
+        "index": 7,
+        "key": "hook_declaration",
+        "type": "hook",
+        "goal": "declare_identity",
+        "description": "A bold, repeatable statement of who the speaker is.",
+        "lines": 4,
+        "tone": "melancholic, tender",
+        "perspective": "first",
+        "energy": "medium-high",
+        "languageMix": "English + Kiswahili + Sheng"
+      },
+      {
+        "index": 8,
+        "key": "hook_declaration",
+        "type": "hook",
+        "goal": "declare_identity",
+        "description": "A bold, repeatable statement of who the speaker is.",
+        "lines": 4,
+        "tone": "melancholic, tender",
+        "perspective": "first",
+        "energy": "medium-high",
+        "languageMix": "English + Kiswahili + Sheng"
+      }
+    ],
+    "totalSections": 8,
+    "conflictType": "identity_rejection",
+    "coreMessage": "I am defining myself on my own terms, not yours.",
+    "logicalRelation": {
+      "relation": "CONTRADICTION",
+      "confidence": 0.9
+    },
+    "conflictScore": 1,
+    "temporalSummary": "Past self present (2 ref) | Present speaking (11 stmt) | Relation: CONTRADICTION (90%) | Conflict score: 100/100"
+  },
+  "style": {
+    "rhymeScheme": "Free Verse",
+    "rhymeDescription": "No strict rhyme. Focus on imagery and truth.",
+    "flowStyle": "mid-tempo flow — confident, with deliberate pauses",
+    "languageInstructions": "Blend all three. English for clarity, Kiswahili for depth, Sheng for street voice. Balance across sections.",
+    "imageryStyle": "bold imagery — standing tall, unbreakable, storms, fists",
+    "lyricalDevices": [
+      "direct imagery"
+    ],
+    "hookStyle": "melodic refrain",
+    "bridgeStyle": "contrast — shift tone and imagery from main verses",
+    "rawness": 78,
+    "rawnessDescriptor": "unfiltered and confessional — say it plain, blunt, vulnerable, no decoration",
+    "craftConfig": {},
+    "identityConfig": {
+      "past": {
+        "actual": {
+          "description": "A child who learned early that my feelings were too much for the room.",
+          "anchors": [
+            "my mother's kitchen radio",
+            "the brother I lost",
+            "silence kept people safe",
+            "Nairobi in the rain"
+          ]
+        },
+        "alternative": {
+          "description": "The quiet, pleased version of me who would never have written a song.",
+          "enabled": true,
+          "anchors": [
+            "a life as a nurse",
+            "keeping my head down",
+            "never singing again"
+          ]
+        }
+      },
+      "present": {
+        "actual": {
+          "description": "Tired, proud, contradictory; in a relationship with my own honesty.",
+          "anchors": [
+            "angry AND kind",
+            "grieving AND grateful",
+            "fluent in my scars",
+            "learning Sheng again"
+          ]
+        },
+        "alternative": {
+          "description": "The singer I could become if I stopped apologising; the one I fear becoming if I never speak.",
+          "enabled": true,
+          "anchors": [
+            "a famous artist",
+            "someone who burns out",
+            "a ghost in my own song"
+          ]
+        }
+      },
+      "future": {
+        "projected": {
+          "description": "A songwriter who sings her contradictions without resolving them.",
+          "anchors": [
+            "songs that earn their existence",
+            "a language others finally learn",
+            "a daughter who knows she was loved"
+          ]
+        },
+        "alternative": {
+          "description": "The version that sold out, or the one that vanished into silence.",
+          "enabled": true,
+          "anchors": [
+            "fame that flattens me",
+            "silence again"
+          ]
+        }
+      },
+      "activeTensions": [
+        "past_actual_to_now_actual",
+        "now_actual_to_now_alternative",
+        "now_actual_to_future_projected"
+      ],
+      "markers": {
+        "place": "Nairobi",
+        "era": null,
+        "event": null,
+        "person": "my mother",
+        "object": "my mother's kitchen radio"
+      },
+      "controls": {
+        "contradiction": {
+          "enabled": true,
+          "decisiveness": 64
+        },
+        "change": {
+          "enabled": true,
+          "direction": "forward"
+        },
+        "absolution": {
+          "seeking": false,
+          "granted": false,
+          "from_whom": "self"
+        },
+        "attribution": {
+          "internal": 58,
+          "external": 42
+        }
+      },
+      "activeAlterEgo": null
+    }
+  },
+  "propertyTensions": [],
+  "tensionSummary": "No cross-property tensions detected",
+  "mlUsed": false,
+  "song": {
+    "sections": [
+      {
+        "type": "verse",
+        "label": "verse",
+        "content": "I have been asking the question\nSince the day I knew to ask\nwhat they made me believe — the world kept moving\nWhile I stood here, unmasked",
+        "source": "fallback",
+        "lyrics": "I have been asking the question\nSince the day I knew to ask\nwhat they made me believe — the world kept moving\nWhile I stood here, unmasked"
+      },
+      {
+        "type": "verse",
+        "label": "verse",
+        "content": "I have been asking the question\nSince the day I knew to ask\nwhat they made me believe — the world kept moving\nWhile I stood here, unmasked",
+        "source": "fallback",
+        "lyrics": "I have been asking the question\nSince the day I knew to ask\nwhat they made me believe — the world kept moving\nWhile I stood here, unmasked"
+      },
+      {
+        "type": "hook",
+        "label": "hook",
+        "content": "I am the The Defiant\nStill learning who I am\nI am defining myself on my own terms, not yours. — I carry the question\nLike a lantern in the dark\nThe defiance is the compass\nNot the end — the start",
+        "source": "fallback",
+        "lyrics": "I am the The Defiant\nStill learning who I am\nI am defining myself on my own terms, not yours. — I carry the question\nLike a lantern in the dark\nThe defiance is the compass\nNot the end — the start"
+      },
+      {
+        "type": "verse",
+        "label": "verse",
+        "content": "I have been asking the question\nSince the day I knew to ask\nwhat they made me believe — the world kept moving\nWhile I stood here, unmasked",
+        "source": "fallback",
+        "lyrics": "I have been asking the question\nSince the day I knew to ask\nwhat they made me believe — the world kept moving\nWhile I stood here, unmasked"
+      },
+      {
+        "type": "hook",
+        "label": "hook",
+        "content": "I am the The Defiant\nStill learning who I am\nI am defining myself on my own terms, not yours. — I carry the question\nLike a lantern in the dark\nThe defiance is the compass\nNot the end — the start",
+        "source": "fallback",
+        "lyrics": "I am the The Defiant\nStill learning who I am\nI am defining myself on my own terms, not yours. — I carry the question\nLike a lantern in the dark\nThe defiance is the compass\nNot the end — the start"
+      },
+      {
+        "type": "bridge",
+        "label": "bridge",
+        "content": "I am defining myself on my own terms, not yours. — it's always been there\ndefiance — it won't let me go\nThe The Defiant who keeps on searching\nIs the one who dares to grow",
+        "source": "fallback",
+        "lyrics": "I am defining myself on my own terms, not yours. — it's always been there\ndefiance — it won't let me go\nThe The Defiant who keeps on searching\nIs the one who dares to grow"
+      },
+      {
+        "type": "hook",
+        "label": "hook",
+        "content": "I am the The Defiant\nStill learning who I am\nI am defining myself on my own terms, not yours. — I carry the question\nLike a lantern in the dark\nThe defiance is the compass\nNot the end — the start",
+        "source": "fallback",
+        "lyrics": "I am the The Defiant\nStill learning who I am\nI am defining myself on my own terms, not yours. — I carry the question\nLike a lantern in the dark\nThe defiance is the compass\nNot the end — the start"
+      },
+      {
+        "type": "hook",
+        "label": "hook",
+        "content": "I am the The Defiant\nStill learning who I am\nI am defining myself on my own terms, not yours. — I carry the question\nLike a lantern in the dark\nThe defiance is the compass\nNot the end — the start",
+        "source": "fallback",
+        "lyrics": "I am the The Defiant\nStill learning who I am\nI am defining myself on my own terms, not yours. — I carry the question\nLike a lantern in the dark\nThe defiance is the compass\nNot the end — the start"
+      }
+    ],
+    "formatted": "[verse]\nI have been asking the question\nSince the day I knew to ask\nwhat they made me believe — the world kept moving\nWhile I stood here, unmasked\n\n[verse]\nI have been asking the question\nSince the day I knew to ask\nwhat they made me believe — the world kept moving\nWhile I stood here, unmasked\n\n[hook]\nI am the The Defiant\nStill learning who I am\nI am defining myself on my own terms, not yours. — I carry the question\nLike a lantern in the dark\nThe defiance is the compass\nNot the end — the start\n\n[verse]\nI have been asking the question\nSince the day I knew to ask\nwhat they made me believe — the world kept moving\nWhile I stood here, unmasked\n\n[hook]\nI am the The Defiant\nStill learning who I am\nI am defining myself on my own terms, not yours. — I carry the question\nLike a lantern in the dark\nThe defiance is the compass\nNot the end — the start\n\n[bridge]\nI am defining myself on my own terms, not yours. — it's always been there\ndefiance — it won't let me go\nThe The Defiant who keeps on searching\nIs the one who dares to grow\n\n[hook]\nI am the The Defiant\nStill learning who I am\nI am defining myself on my own terms, not yours. — I carry the question\nLike a lantern in the dark\nThe defiance is the compass\nNot the end — the start\n\n[hook]\nI am the The Defiant\nStill learning who I am\nI am defining myself on my own terms, not yours. — I carry the question\nLike a lantern in the dark\nThe defiance is the compass\nNot the end — the start",
+    "source": "fallback"
+  }
+}

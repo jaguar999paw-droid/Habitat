@@ -198,6 +198,8 @@
 }
 .eyeBtn:hover { color: var(--green); border-color: var(--green-dim); }
 .keyNote { font-size: 10px; color: var(--text-muted); line-height: 1.5; }
+.optionalNote { font-size: 11px; color: var(--text-muted); line-height: 1.5; margin: 0 0 4px; }
+.optionalNote strong { color: var(--green); }
 
 /* ── Enter button ────────────────────────────────────────────────────────── */
 .enterBtn {

@@ -34,7 +34,7 @@ const { validateOverrides }         = require('../engine/identitySchema');
 const { detectPropertyTensions, applyTensionsToCraft, buildTensionSummary } = require('../engine/propertyTensionEngine');
 const { buildIdentityVector, computeDrift } = require('../engine/identityDrift');
 
-const { generateFullSong, generateSection, formatSong, normalizeSection, streamClaudeTokens } = require('../ai/generator');
+const { generateFullSong, generateSection, formatSong, normalizeSection, streamClaudeTokens, callOpenAI } = require('../ai/generator');
 const { buildSectionPrompt } = require('../ai/promptBuilder');
 const { generateFallback, generateSectionFallback, formatSong: formatFallback } = require('../engine/fallbackGenerator');
 
@@ -123,20 +123,51 @@ app.post('/api/debug/prompt', async (req, res) => {
 });
 
 // -- Generate Full Song --------------------------------------------------------------------
+// AI and agent API keys are OPTIONAL and must NEVER block song generation.
+//   - No key (per-request `apiKey` OR server `ANTHROPIC_API_KEY`/`HABITAT_API_KEY`) →
+//     keyless rule-based `engine/fallbackGenerator.js`.
+//   - A keyed provider (`claude`/`openai`; any other `provider` value is ignored)
+//     that fails — missing/invalid/agent key, network, overload, unknown model —
+//     falls back to the keyless engine. Song generation is not gated on any key.
 app.post('/api/generate', async (req, res) => {
   try {
-    const { persona, message, structure, style, apiKey, provider = 'claude', model, qualityLoop = true, qualityThreshold } = req.body;
+    const body = req.body || {};
+    const { persona = {}, message = {}, structure = {}, style = {}, apiKey, model, qualityLoop = true, qualityThreshold } = body;
+    // Only `claude`/`openai` are real keyed providers; anything else (incl. "agent") → keyless.
+    const provider = body.provider === 'openai' ? 'openai' : 'claude';
     const key = resolveApiKey(apiKey, provider);
+
+    const baseMetadata = {
+      archetype: persona?.archetype,
+      coreMessage: message?.coreMessage,
+      structure: structure?.conflictType,
+      language: persona?.languageMix,
+    };
+    const keylessSong = () => {
+      const sections = generateFallback({ persona, message, structure, style }).map(withAlias);
+      return { sections, song: formatFallback(sections) };
+    };
+
+    // ── Keyless: no AI/agent key sought or required ─────────────────────────
     if (!key) {
-      const sections  = generateFallback({ persona, message, structure, style }).map(withAlias);
-      const formatted = formatFallback(sections);
-      return res.json({
-        success: true, sections, song: formatted,
-        metadata: { archetype: persona?.archetype, coreMessage: message?.coreMessage, structure: structure?.conflictType, source: 'fallback' },
-      });
+      const { sections, song } = keylessSong();
+      return res.json({ success: true, sections, song, metadata: { ...baseMetadata, source: 'fallback' } });
     }
 
-    let sections  = await generateFullSong({ structure, persona, message, style, apiKey: key, provider, model });
+    // ── Keyed AI is an optional final-step enhancement; never blocks output ──
+    let sections;
+    try {
+      sections = await generateFullSong({ structure, persona, message, style, apiKey: key, provider, model });
+      if (!Array.isArray(sections) || sections.length === 0) throw new Error('AI returned no sections');
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+      const { sections: ks, song } = keylessSong();
+      return res.json({
+        success: true, sections: ks, song,
+        metadata: { ...baseMetadata, source: 'fallback' },
+        aiError: err.message,                 // keyed AI failed → keyless song; not blocked
+      });
+    }
 
     // P2-14 quality loop: score via ML /hookbook/coherence + /scheme, regenerate
     // sections below threshold once. No-op when ML is offline; never breaks output.
@@ -159,10 +190,7 @@ app.post('/api/generate', async (req, res) => {
 
     res.json({
       success: true, sections, song: formatted,
-      metadata: {
-        archetype: persona.archetype, coreMessage: message.coreMessage, structure: structure.conflictType, language: persona.languageMix,
-        ...(quality ? { quality } : {}),
-      },
+      metadata: { ...baseMetadata, ...(quality ? { quality } : {}) },
     });
   } catch (err) {
     console.error('Generate error:', err);
@@ -171,21 +199,34 @@ app.post('/api/generate', async (req, res) => {
 });
 
 // ── Generate / Regenerate Single Section ─────────────────────────────────────
+// AI and agent API keys are OPTIONAL and must NEVER block section regeneration.
+// No key → keyless; keyed provider failure → keyless fallback section.
 app.post('/api/section', async (req, res) => {
   try {
-    const { section, persona, message, structure = {}, style, previousSections = [], apiKey, provider = 'claude', model, seed = 0 } = req.body;
+    const { section, persona, message, structure = {}, style, previousSections = [], apiKey, model, seed = 0 } = req.body || {};
+    // Only `claude`/`openai` are real keyed providers; anything else (incl. "agent") → keyless.
+    const provider = (req.body || {}).provider === 'openai' ? 'openai' : 'claude';
     const key = resolveApiKey(apiKey, provider);
-    if (!key) {
+
+    const keylessSection = () => {
       const content = generateSectionFallback({ sectionType: section?.type, persona, message, structure });
-      return res.json({ success: true, section: { ...section, content, lyrics: content, source: 'fallback' } });
-    }
+      return { ...section, content, lyrics: content, source: 'fallback' };
+    };
+
+    if (!key) return res.json({ success: true, section: keylessSection() });
 
     const styleWithSeed = seed > 0
       ? { ...style, seedHint: `Variation ${seed} — use a different angle, metaphor, or opening line.` }
       : style;
 
-    const generated = await generateSection({ section, persona, message, style: styleWithSeed, previousSections, apiKey: key, provider, model });
-    res.json({ success: true, section: generated });
+    try {
+      const generated = await generateSection({ section, persona, message, style: styleWithSeed, previousSections, apiKey: key, provider, model });
+      return res.json({ success: true, section: generated });
+    } catch (err) {
+      if (err.name === 'AbortError') throw err;
+      // keyed AI failed (invalid/agent key, network, …) → keyless; not blocked
+      return res.json({ success: true, section: keylessSection(), aiError: err.message });
+    }
   } catch (err) {
     console.error('Section generation error:', err);
     res.status(500).json({ error: err.message });
@@ -422,11 +463,17 @@ app.post('/api/hookbook/suggest', async (req, res) => {
 // Streams a single section token-by-token using Server-Sent Events.
 // Sends: data: {token: str}  for each content chunk
 //        data: {done: true, section: {...}}  when complete
-//        data: {error: str}  on failure
+//        data: {error: str}  on missing required input (not on keyed-AI failure)
 //
+// AI and agent API keys are OPTIONAL and must NEVER block song generation.
+// No key → keyless fallback stream. Keyed provider (`claude`/`openai`; any other
+// `provider` value is ignored) that fails → keyless fallback stream. `provider`
+// is honored; keyed streaming for OpenAI emits one token; Claude streams.
 app.post('/api/section/stream', async (req, res) => {
   const { section, persona, message, structure = {}, style, previousSections = [], apiKey, model, seed = 0 } = req.body || {};
-  const key = resolveApiKey(apiKey);
+  // Only `claude`/`openai` are real keyed providers; anything else (incl. "agent") → keyless.
+  const provider = (req.body || {}).provider === 'openai' ? 'openai' : 'claude';
+  const key = resolveApiKey(apiKey, provider);
 
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache');
@@ -441,28 +488,56 @@ app.post('/api/section/stream', async (req, res) => {
   const stopHeartbeat = () => clearInterval(heartbeat);
   res.on('close', () => { stopHeartbeat(); abort.abort(); });   // client went away -> stop paying for tokens
 
-  try {
-    if (!section || !persona || !message || !style) throw new Error('section, persona, message and style are required');
+  // keyless fallback, streamed line by line; never requires any AI/agent key
+  const sendKeyless = async () => {
+    const content = generateSectionFallback({ sectionType: section?.type, persona, message, structure });
+    for (const line of content.split('\n')) { send({ token: line + '\n' }); await new Promise(r => setTimeout(r, 35)); }
+    send({ done: true, section: normalizeSection(section || {}, content, 'fallback') });
+  };
 
-    if (!key) {                                     // keyless fallback, streamed line by line
-      const content = generateSectionFallback({ sectionType: section.type, persona, message, structure });
-      for (const line of content.split('\n')) { send({ token: line + '\n' }); await new Promise(r => setTimeout(r, 35)); }
-      send({ done: true, section: normalizeSection(section, content, 'fallback') });
+  try {
+    if (!section || !persona || !message || !style) {
+      send({ error: 'section, persona, message and style are required' });
       stopHeartbeat();
       return res.end();
     }
 
-    const styleWithSeed = seed > 0
-      ? { ...style, seedHint: `Variation ${seed} — use a different angle, metaphor, or opening line.` }
-      : style;
-    const { systemPrompt, userPrompt } = buildSectionPrompt(section, persona, message, styleWithSeed, previousSections);
-
-    let full = '';
-    for await (const token of streamClaudeTokens(systemPrompt, userPrompt, key, model, abort.signal)) {
-      full += token;
-      send({ token });
+    // ── Keyless: no AI/agent key sought or required ─────────────────────────
+    if (!key) {
+      await sendKeyless();
+      stopHeartbeat();
+      return res.end();
     }
-    send({ done: true, section: normalizeSection(section, full.trim(), 'api') });
+
+    // ── Keyed AI is an optional enhancement; any failure → keyless stream ────
+    try {
+      const styleWithSeed = seed > 0
+        ? { ...style, seedHint: `Variation ${seed} — use a different angle, metaphor, or opening line.` }
+        : style;
+      const { systemPrompt, userPrompt } = buildSectionPrompt(section, persona, message, styleWithSeed, previousSections);
+
+      if (provider === 'openai') {
+        const text = (await callOpenAI(systemPrompt, userPrompt, key)).trim();
+        if (!text) throw new Error('OpenAI returned an empty response.');
+        send({ token: text });
+        send({ done: true, section: normalizeSection(section, text, 'api') });
+      } else {
+        let full = '';
+        for await (const token of streamClaudeTokens(systemPrompt, userPrompt, key, model, abort.signal)) {
+          full += token;
+          send({ token });
+        }
+        if (!full.trim()) throw new Error('Claude returned an empty response.');
+        send({ done: true, section: normalizeSection(section, full.trim(), 'api') });
+      }
+    } catch (err) {
+      if (err.name === 'AbortError') {
+        // client went away; nothing to send
+      } else {
+        // keyed AI failed (invalid/agent key, network, overload, …) → keyless; not blocked
+        await sendKeyless();
+      }
+    }
   } catch (err) {
     if (err.name !== 'AbortError') send({ error: err.message });
   }

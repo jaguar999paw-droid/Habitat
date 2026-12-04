@@ -33,9 +33,10 @@ export default function SongDisplay({ song, analysis, model, onRestart }) {
 
   // ── Per-section regenerate ────────────────────────────────────────────────
   async function regenerateSection(idx) {
-    const apiKey   = localStorage.getItem('sci_api_key')
+    // AI and agent API keys are OPTIONAL and must not block regeneration.
+    // No key → keyless rule-based fallback on the backend; keyed AI is an optional enhancement.
+    const apiKey   = localStorage.getItem('sci_api_key') || ''
     const provider = localStorage.getItem('sci_provider') || 'claude'
-    if (!apiKey) { alert('No API key — re-run from the cockpit.'); return }
 
     const newSeed = (seedMap[idx] || 0) + 1
     setSeedMap(prev => ({ ...prev, [idx]: newSeed }))

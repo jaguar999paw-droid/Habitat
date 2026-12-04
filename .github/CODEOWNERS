@@ -1,0 +1,8 @@
+# Every change needs the owner's review. Sensitive paths are listed explicitly so they can never be
+# loosened by accident (CI, hooks, config, release, security docs).
+*                      @jaguar999paw-droid
+/.github/              @jaguar999paw-droid
+/.githooks/            @jaguar999paw-droid
+/scripts/              @jaguar999paw-droid
+/backend/config.js     @jaguar999paw-droid
+/SECURITY.md           @jaguar999paw-droid

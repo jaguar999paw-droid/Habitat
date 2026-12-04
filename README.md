@@ -54,6 +54,117 @@ CI (`.github/workflows/ci.yml`) runs syntax checks, `npm test`, secret scan, and
 
 ---
 
+## Critical Changes (tracking log)
+
+Every critical change to the architecture, AI-optional contract, security posture, and tooling is recorded here. Newest first. **Date convention:** repo timestamps are ISO; today is 2026-12-03.
+
+### AI is optional — first-page blocker removed (2026-12-03)  ⭐
+
+**Root cause:** `frontend/src/pages/Landing.jsx` gated progression on an AI key — `handleStart()` did `if (!keyInput.trim()) return`, the ENTER button was `disabled={!keyInput.trim()}`, and it printed `↑ API key required to proceed`. **This contradicted the product requirement.**
+
+**The requirement (now enforced in UI + docs):** AI is **optional**. The Habitat **engine + services are strong enough to handle the user's identity** on their own. A user can complete the entire journey **with AI absent**; **AI especially comes into play only at the very end** (final songwriting). The first page must **never** require AI agent keys.
+
+**Changes:**
+- `frontend/src/pages/Landing.jsx`
+  - `handleStart()` no longer returns when no key; it proceeds, and saves any entered key.
+  - ENTER button no longer `disabled` without a key.
+  - "API key required to proceed" → honest optional notice; provider/model selectors retained for the final step; key field marked `(OPTIONAL)`.
+- `frontend/src/pages/Generator.jsx`: error hint no longer implies a key is required; keyless fallback noted.
+- `frontend/src/App.jsx`: header comment updated.
+- Backend already keyless (`/api/generate` + `/api/section` + `/api/section/stream` keyless `fallbackGenerator`; `resolveApiKey` falls back to optional server `ANTHROPIC_API_KEY`/`HABITAT_API_KEY`, Claude-only); **no backend change required.**
+- Docs: `README` + `presentation/presenter_runbook.md` corrected; removed "Landing blocks entry without a key."
+
+**Verified:** `npm test` 30/30; `npm run build`; keyless path `POST /api/generate` + `POST /api/section/stream (no key)` covered by tests.
+
+### "Excellent upbringing" script for the whole architecture (2026-12-03)  ⭐
+
+`scripts/upbringing.sh` (`npm run upbringing`, alias `npm run upbringing -- --start`). One command raises the **entire** Habitat architecture:
+
+1. verify toolchain (Node ≥ 20, npm, python3)
+2. bootstrap `backend/.env` from `.env.example` **without creating any key**; assert **no AI key required**
+3. install root + backend + frontend + ML-service (venv) deps
+4. `node --check` all JS + full offline `node --test`
+5. security sweep + secret scan
+6. seed pitch-ready mock data (`scripts/seed-demo.js`)
+7. frontend production build; optional `--start` → `START.sh`
+
+Flags: `--start --no-install --no-test --no-seed --no-security --no-ml`. **Creates no secrets; reads no AI keys.**
+
+### Pitch mock data — unbiased identity → songwriting message (2026-12-03)  ⭐
+
+For pitching (tomorrow, 2026-12-04; see `presentation/Habitat_Pitch_2026-12-04.pptx` + `presenter_runbook.md`):
+
+- `mock/identity-seed.json` — **fictional** persona; rich, honest, **unbiased** identity (`answers` + `overrides` + 6-angle `identityConfig` + `unbiasedAssessment` inputs + `identityConfigProfile`). No real person; no secrets.
+- `scripts/seed-demo.js` (`npm run seed:demo`) — runs the **real** engine: `runAnalysis` → measured unbiased scorecard (same `engine/metrics.js` scoring as `POST /api/identity/unbiased-assessment`) → `message` mapping → **keyless** song (`generateFallback`). Writes `mock/expected-output.json`. `--post <url>` seeds a live backend. **No API key read or required.**
+- `mock/README.md`, `mock/expected-output.json`.
+- Honest framing preserved: scores are **heuristics, not validated psychometrics**; keyless output is **template-based**, not hosted-AI equivalent.
+
+**Verified output:** unbiased scorecard; `archetype=The Defiant`; `coreMessage="I am defining myself on my own terms, not yours."`; `conflictType=identity_rejection`; 8-section song; `aiUsed=false`.
+
+### Security sweep — "loud" documentation (2026-12-03)  ⭐
+
+Inspect + sanitize documentation inside `~/Habitat/` leaking **architecture logic, secrets, infra, personal data**. Full report: `docs/SECURITY_SWEEP.md`. Tool: `scripts/security-sweep.sh` (`npm run security:sweep`); cross-check `scripts/check-secrets.sh` `tree`/`--history`.
+
+- **Sanitized:** GitHub-token auth mechanics + token-bearing git remote + token-echo examples; fake placeholder key → redacted placeholder; local home paths → `$HOME`; token-bearing remote URLs; commented password placeholder in `~/.ssh/config` **flagged for you (outside repo, untouched)**.
+- **Quarantined + untracked → `.archive-docs/` (git-ignored; nothing deleted):** `internal-docs/`, root `BRIEFING/COMPLETION_SUMMARY/IMPLEMENTATION_SUMMARY`, `HABITAT_MODERNIZATION_PLAN`, `HABITAT_AGENT_*`, `HABITAT_REVIEW_HANDOFF`, `HOOKBOOK_JOURNAL_BUILD_BRIEF`, `QUICK_REFERENCE`, `docs/AGENT_*`, `docs/AI_HANDOFF_V3`, `docs/my-other-prompt`, `SCI_Engine_Strategy.docx` (internal R&D), `mnt/`, stray `ingestion.py`/`vector_builder.py`.
+- **Untracked:** `backend/.env`.
+- **No real secret value** found in tree or git history. **History rewrite (`git filter-repo`) + token rotation recommended** — see report.
+- **Corrected loud docs:** `presentation/presenter_runbook.md` no longer claims Landing blocks keyless; `.archive-docs/docs/ARCHITECTURE_V4.md (local-only)` fallback noted; `README` updated.
+
+### Tooling / npm scripts (2026-12-03)
+
+`npm run upbringing`, `npm run seed:demo`, `npm run security:sweep`, `npm run check:secrets`. `scripts/security-sweep.sh` added.
+
+### Termux phone inspection (2026-12-03)  ⭐
+
+`ssh phone` → **CONNECTED (read-only; nothing on the phone changed).** First attempts refused/timed out (Termux `sshd` on `8022` + LAN link **flaky**); retries connected. `HOME=<termux-home>`.
+
+**`$HOME/Habitat/Habitat/` EXISTS** (nested checkout under termux `$HOME`):
+- git `main`, HEAD `dfa86bd` *"Add research PDF docs"*; remote `jaguar999paw-droid/Habitat`
+- **No modified, no staged; `git diff HEAD` empty; only 1 untracked: `ml-service/app_mock.py`** (rule-based **Mock ML Service**, no heavy deps; `model=mock-fallback`; `/ml/health`, `/ml/analyze`, `/hookbook/*` — keyless; candidate to pull local, not copied)
+- no tracked `.env`; no secret values; **same GitHub-token-in-shell + `docs/AGENT_*` leaks remain on phone** (not modified; sanitize there or push from local); `SCI_Engine_Strategy.docx`, `internal-docs/`, `files.zip`, `ingestion.py`/`vector_builder.py`, `mnt/`; recent commits incl. *"security: neutralise operator identity footprint"*; new research PDFs in `docs/`
+- `files.zip` + `app_mock.py` listed; recent-mtime files noted
+
+Full findings + read-only re-run: `docs/TERMUX_HABITAT_INSPECTION.md`. Local `~/.ssh/config` has a commented password placeholder → remove it (outside repo; untouched).
+
+### Termux phone import — presentation docs `Downloads/Habitat_ECCU…` → `~/Downloads` (2026-12-03)  ⭐
+
+`ssh phone` + `scp`. Source `/sdcard/Download/CHUKA-ECCU/` + `/sdcard/Download` (no literal `Habitat_ECCU…` dir; `Habitat_ECCU2026_*` filenames + `ECCU_Habitat_Presentation_2026.pptx`). **Imported byte-identical** to this PC `~/Downloads`: `Habitat_ECCU2026_final.pptx`, `Habitat_ECCU2026_redesign2.pptx`, `Habitat_ECCU2026_redesign.pdf`, `Habitat_ECCU2026_report_aligned.pptx`, `Habitat_ECCU2026_Technical_Report.pdf`, `Habitat_ECCU2026_Technical_Report_root[ _1].pdf`, `ECCU_Habitat_Presentation_2026.pptx`. Not imported: `.patch`, non-ECCU `Habitat_Technical_Report.pdf`. **Phone read-only.** Termux `scp` space-splitting + `zsh` glob notes. Details: `docs/TERMUX_PHONE_IMPORT.md`.
+
+### Design `.md` docs → local-only ("my clutter") (2026-12-03)  ⭐
+
+**User flag:** most **design `.md` docs shouldn't be exposed to the user; they're clutter and should remain locally for development.**
+
+- **12 tracked design/architecture docs untracked + moved to `.archive-docs/docs/`** (git-ignored; nothing deleted; local-only): `docs/architecture`, `ARCHITECTURE_V3`, `ARCHITECTURE_V4`, `COMPLETE_GUIDE`, `DUALITY_PHILOSOPHY`, `HABITAT_UPGRADE`, `HOOK_BOOK_SONGWRITING`, `ideology`, `IMPLEMENTATION_LOG`, `JOURNALLING_FEATURES`, `STATUS`, `STUDIO_GUIDE`. (Plus earlier `.archive-docs` quarantine.)
+- **`.gitignore`**: `docs/*.md` + negations; **exposed minimal set only:** `README.md`, `LICENSE`, `docs/contribution.md`, `docs/SECURITY_SWEEP.md`, `docs/UI_ICONS_GRAPHICAL_ALLEGATIONS.md`, `docs/TERMUX_*`, `mock/README.md`.
+- Dangling refs updated.
+
+### `START.sh` pipeline inspection + fixes (2026-12-03)  ⭐
+
+**Inspection: does `START.sh` fire up the whole pipeline?** It does `node`/`python3` check → installs backend+frontend (+ML venv/pip) → starts **ML(3002, nonfatal) → backend(3001, health-gated) → frontend(3000)**, keyless, `trap` cleanup, port auto-pick. **Verified live** (backend `"status":"ok"`; frontend started; ML nonfatal slow-torch → rules fallback). **But it had real bugs; fixed:**
+
+1. **PORT COLLISION:** ports picked via `VAR=$(pick_port …)` in **subshells** + only OS-listener check → e.g. with `3000` occupied, **`frontend=3001 backend=3001`** (reproduced). **Fix:** `pick_port VAR …` assigns in-place + `_RESERVED_PORTS` reservation + `printf -v`; ML→backend→frontend order. Verified `frontend=3003 backend=3001 ml=3002`.
+2. **CORS GAP:** auto-picked ports not added to backend `CORS_ORIGINS` → **`403 Origin not allowed`** when ports shift (reproduced). **Fix:** `START.sh` computes `CORS_ORIGINS` incl. exact `http://localhost:FRONTEND_PORT` + `127.0.0.1` + safe defaults + user `CORS_ORIGINS`, passes to backend. Verified `200` on shifted port.
+3. **FALSE COMMENT:** said "Kill any existing services on these ports"; actually `pick_port` finds free ports. Corrected.
+4. **ML READINESS:** `/ml/health` is HTTP 200 even `status='loading'`; short 30s window on slow cold `sentence-transformers`. **Fix:** require `"status":"ok"`, `60s`, still nonfatal. (`ml-service/app_mock.py` on phone = keyless mock option; not wired.)
+5. **`VITE_BACKEND_URL`** also passed (vite uses `VITE_API_TARGET`; harmless).
+
+`bash -n` ok; `npm test` 30/30. `START.sh` syntax + logic verified; ML torch slow-load noted (nonfatal). **Nothing committed.**
+
+### Icons & Graphical UI — **under-implemented (allegation recorded)** (2026-12-03)  ⭐
+
+**User flag:** *"we have under-implemented the feature of icons and graphical UI."* **Substantiated**; full evidence + remediation: **`docs/UI_ICONS_GRAPHICAL_ALLEGATIONS.md`.** Key facts: **no icon library**; no icon imports; **1 inline `<svg>`** (`IdentityRadar`, a data-viz); **0 `<img>`**; **~187 emoji/Unicode pseudo-icons**; weak icon a11y (9 labels total); **broken favicon `/vite.svg` 404**; **no `frontend/public`, no app/PWA icons, no manifest**; no icon tokens; no graphical-UI kit; only CSS + a few emoji + `recharts`. (CSS theme tokens, `IdentityRadar`, several visual components, `GlitchText`, `Landing` particles *do* exist.) Recommended fixes documented in the `.md`. **Not implemented here** (recording the allegation).
+
+### Termux `phone` — improved **`Habitat_ECCU2026_final.pptx`** in `CHUKA-ECCU` (2026-12-03)  ⭐
+
+**`ssh phone` + `scp`.** Located **`CHUKA-ECCU`** + identified **"the very last added presentation doc"** = **`Habitat_ECCU2026_final.pptx`** (newest mtime, 3,181,217 B). **Improved it** by appending **slide 11** sourced from the **updated `README.md`** (Critical Changes + Status & Testing): *"Habitat — latest build: AI-optional, verified, hardened"* + 6 bullets (AI optional/keyless + final-step only; identity→message + unbiased-assessment heuristics; seeded `mock/`; `upbringing.sh` + `START.sh` fixes; security + local-only docs; **honest gaps incl. icons/graphical-UI under-implemented**). 
+
+- New stdlib tool **`scripts/add_pptx_slide.py`** (no python-pptx needed; local python-pptx 1.0.1 was broken/empty). Package re-zipped; **XML well-formed; `unzip -t` clean; LibreOffice→PDF renders 11 pages**; slide added to "The evidence" section.
+- **Pushed back** to `/sdcard/Download/CHUKA-ECCU/Habitat_ECCU2026_final.pptx` (= `~/storage/shared/Download/CHUKA-ECCU/…` = `~/storage/downloads/CHUKA-ECCU/…`, **3,183,510 B**). **Backup** `…pre-readme.orig.pptx` on phone.
+- **Path honesty:** **no `~/storage/shared/CHUKA-ECCU/`** (`/sdcard/CHUKA-ECCU`); actual folder is `~/storage/downloads/CHUKA-ECCU` = `/sdcard/Download/CHUKA-ECCU`. Could **not** symlink `~/storage/shared/CHUKA-ECCU` (Android/FUSE `Permission denied`). Phone `sshd`/link **flaky**; retried. **Only the one `.pptx` modified** + orig backup; nothing else on phone touched.
+
+---
+
 ## Why Habitat Is Different
 
 Most AI songwriting tools accept a prompt and return generic verses. Habitat does the opposite: it **interrogates your identity first**, builds a structured persona from the answers, derives a core message with emotional sub-themes, plans a conflict-aware song structure, and only then generates — section by section, with every prompt anchored to who you said you are.
@@ -315,7 +426,7 @@ ML_PORT=3002 BACKEND_PORT=3001 VITE_PORT=3000 ./START.sh
 # or: npm run install:all && npm run dev
 ```
 
-Open **http://localhost:3000**, enter your API key in the Landing screen (or run keyless), and begin. **No paid API is required.**
+Open **http://localhost:3000** and begin — **no API key required.** The Landing screen never blocks you; AI is **optional** and applies **only at the final songwriting step**. With no key the built-in engine (`engine/fallbackGenerator.js`) produces a complete song from your identity; add an Anthropic/OpenAI key later only if you want AI polish. **No paid API is required.**
 
 ### Manual Start (Three Terminals)
 ```bash

@@ -21,7 +21,7 @@ const fs   = require('fs');
 const path = require('path');
 const os   = require('os');
 
-const JOURNAL_FILE = path.join(os.homedir(), '.habitat-sessions', 'journal.json');
+const JOURNAL_FILE = path.join(require('../config').DATA_DIR, 'journal.json');
 
 function loadJournalStore() {
   try {

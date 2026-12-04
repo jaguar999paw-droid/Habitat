@@ -1,0 +1,188 @@
+{
+  "_README": "FICTIONAL demo persona for pitching. Not a real person. Feed this to scripts/seed-demo.js or POST `answers` + `overrides` to /api/analyze.",
+  "persona": {
+    "name": "Asha Njeri (fictional)",
+    "context": "Nairobi-born songwriter, sings in English + Kiswahili + Sheng. Carries grief without flattering herself; names her shadow honestly."
+  },
+  "answers": {
+    "whoAreYouNot": "I am not the polished narrator my family expects. I am not fluent in my grief, not unscarred, not the version of myself I was at twenty who believed silence kept people safe. I am not loyal to my pain and I am not ashamed of my joy; both are mine, and I refuse to let anyone speak for either.",
+    "emotionalTruth": "I am tired, and still proud. I am lost in my own language, and still fighting for it. I carry my mother's voice in my chest like a second heartbeat, and sometimes it is not my own. I grieve what my brother lost, and I love him anyway. I am angry, and I am not sorry for the anger; I am hurt, and I refuse to call it nothing.",
+    "socialConflict": "People say I am too raw, too angry, too loud. My own family says I am singing my shadow. The city calls me a voice, and I do not always recognise my own song. Society tells me to forgive and move on; I am learning that forgiving is not forgetting, and that moving on is not the same as being done. The world wants a simple story; I live a contradiction.",
+    "mainIdea": "",
+    "referenceText": "I was born in a city that never sleeps\nAnd my mother hummed in three tongues\nI rise from the broken ground\nBecause the scar is where the light gets in\nI remember every name I have ever been called\nAnd I answer only to the one I chose\nLet them call me loud; I am listening\nTo the silence underneath my own voice"
+  },
+  "overrides": {
+    "rawness": 78,
+    "energyValue": 68,
+    "perspective": "first",
+    "primaryEmotion": "defiance",
+    "languageMix": [
+      "en",
+      "sw",
+      "sheng"
+    ],
+    "decisiveness": 64,
+    "attribution": 58,
+    "vulnerability_level": 82,
+    "identityConfig": {
+      "past": {
+        "actual": {
+          "description": "A child who learned early that my feelings were too much for the room.",
+          "anchors": [
+            "my mother's kitchen radio",
+            "the brother I lost",
+            "silence kept people safe",
+            "Nairobi in the rain"
+          ]
+        },
+        "alternative": {
+          "description": "The quiet, pleased version of me who would never have written a song.",
+          "enabled": true,
+          "anchors": [
+            "a life as a nurse",
+            "keeping my head down",
+            "never singing again"
+          ]
+        }
+      },
+      "present": {
+        "actual": {
+          "description": "Tired, proud, contradictory; in a relationship with my own honesty.",
+          "anchors": [
+            "angry AND kind",
+            "grieving AND grateful",
+            "fluent in my scars",
+            "learning Sheng again"
+          ]
+        },
+        "alternative": {
+          "description": "The singer I could become if I stopped apologising; the one I fear becoming if I never speak.",
+          "enabled": true,
+          "anchors": [
+            "a famous artist",
+            "someone who burns out",
+            "a ghost in my own song"
+          ]
+        }
+      },
+      "future": {
+        "projected": {
+          "description": "A songwriter who sings her contradictions without resolving them.",
+          "anchors": [
+            "songs that earn their existence",
+            "a language others finally learn",
+            "a daughter who knows she was loved"
+          ]
+        },
+        "alternative": {
+          "description": "The version that sold out, or the one that vanished into silence.",
+          "enabled": true,
+          "anchors": [
+            "fame that flattens me",
+            "silence again"
+          ]
+        }
+      },
+      "activeTensions": [
+        "past_actual_to_now_actual",
+        "now_actual_to_now_alternative",
+        "now_actual_to_future_projected"
+      ],
+      "markers": {
+        "place": "Nairobi",
+        "era": null,
+        "event": null,
+        "person": "my mother",
+        "object": "my mother's kitchen radio"
+      },
+      "controls": {
+        "contradiction": {
+          "enabled": true,
+          "decisiveness": 64
+        },
+        "change": {
+          "enabled": true,
+          "direction": "forward"
+        },
+        "absolution": {
+          "seeking": false,
+          "granted": false,
+          "from_whom": "self"
+        },
+        "attribution": {
+          "internal": 58,
+          "external": 42
+        }
+      },
+      "activeAlterEgo": null
+    }
+  },
+  "unbiasedAssessment": {
+    "journalEntries": [
+      "I am angry and hurt, yet I love. My grief is mine; my pain, my loss, my sadness, my fear, my hope. I carry my mother's voice truth grief shadow light hurt hope. I am proud and broken, torn, afraid, scared, still fighting. Both my shadow and my light sing in my voice. Even though hurt, I refuse to deny my joy. My truth is my voice; my grief and my hope.",
+      "People say I am too raw. My family says I sing my shadow. My shadow is mine; I am not ashamed. Rage, hate, bitter, resentment, frustration \u2014 and love. I am hurt and strong. Neither version is fake. On one hand torn, on the other both. My message is honest. Even though loud, I listen. My truth is my voice; my grief and my hope; my shadow and my light.",
+      "Silence felt safe at twenty; silence only protected me, not my family. I have changed; I am becoming. I am afraid of selling out; I miss quiet. And yet I sing. Grief and love, fear and hope, anger and pride, pain and proof. Sad yet hopeful, lost yet fighting, lonely yet not alone. Neither silence nor noise is my whole truth; both are mine. My truth is my voice; my grief and my hope; my shadow and my light.",
+      "My mother hummed in three tongues. I lost my brother. I love my family and I am angry at my family. My grief and my love are both mine. Past and present; future and fear. Neither version is fake. My shadow and light are one voice, one song, one truth. I am hurt and hopeful. I own my pain. Not flattery, not denial. My truth is my voice; my grief and my hope; my shadow and my light.",
+      "I am not the polished narrator. I am not ashamed of my joy. I refuse to let anyone speak for my shadow. My songs speak honestly, not to please. I own what happened; I carry what was never mine. Both true, both mine. Hurt yet hopeful, lost yet fighting, lonely yet not alone in my voice. My grief, my love, my pain, my pride, my truth. My truth is my voice; my grief and my hope; my shadow and my light."
+    ],
+    "hookData": {
+      "references": [
+        {
+          "title": "Kitchen radio, Sunday mornings",
+          "source": "memory"
+        },
+        {
+          "title": "Brother's favourite song",
+          "source": "memory"
+        },
+        {
+          "title": "Nairobi rain on the roof",
+          "source": "memory"
+        },
+        {
+          "title": "Market shouting in Sheng",
+          "source": "memory"
+        },
+        {
+          "title": "A letter never sent",
+          "source": "original"
+        }
+      ],
+      "hookTypes": [
+        "hook",
+        "call-and-response",
+        "spoken-word"
+      ]
+    },
+    "userSliders": {
+      "rawness": 78,
+      "decisiveness": 64,
+      "attribution": 58,
+      "vulnerability_level": 82
+    }
+  },
+  "identityConfigProfile": {
+    "config": {
+      "archetype": "Defiant",
+      "sliders": {
+        "rawness": 78,
+        "decisiveness": 64,
+        "attribution": 58,
+        "vulnerability_level": 82
+      },
+      "alterEgo": "none",
+      "perspective": "1st",
+      "languageMix": {
+        "en": 60,
+        "sw": 25,
+        "sh": 15
+      },
+      "dualityMode": true
+    },
+    "temporalProfile": {
+      "past": 0.3,
+      "present": 0.4,
+      "future": 0.3
+    }
+  }
+}

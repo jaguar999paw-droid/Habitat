@@ -1,0 +1,15 @@
+name: Bug report
+description: Something in Habitat is broken
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "Expected vs actual. Do NOT paste API keys." }
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes: { label: Steps to reproduce, description: "Ideally the answers/overrides JSON sent to /api/analyze." }
+    validations: { required: true }
+  - type: input
+    id: env
+    attributes: { label: Environment, placeholder: "OS, Node version, ML service on/off, fallback or API mode" }

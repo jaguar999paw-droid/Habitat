@@ -22,7 +22,7 @@ NC='\033[0m' # No Color
 # Configuration
 BACKEND_URL="http://localhost:3001"
 ML_SERVICE_URL="http://localhost:3002"
-TEST_API_KEY="sk-ant-test-key-12345"
+# AI and agent API keys are OPTIONAL and not required; song generation runs keyless.
 
 # Track results
 TESTS_TOTAL=0
@@ -172,9 +172,8 @@ if [ $TESTS_FAILED -eq 0 ]; then
     echo ""
     echo "Next steps:"
     echo -e "  1. Open http://localhost:3000 in your browser"
-    echo -e "  2. Enter your Anthropic API key (Claude)"
-    echo -e "  3. Start the identity interrogation"
-    echo -e "  4. Generate your first song"
+    echo -e "  2. Start the identity interrogation (no API key required; AI optional)"
+    echo -e "  3. Generate your first song"
     echo ""
 else
     echo -e "${RED}✗ Some tests failed${NC}"

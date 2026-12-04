@@ -1,0 +1,8 @@
+{
+  "name": "Habitat (sandboxed dev environment)",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "npm run setup && npm test",
+  "forwardPorts": [3000, 3001],
+  "remoteEnv": { "HABITAT_DATA_DIR": "/tmp/habitat-data" },
+  "customizations": { "vscode": { "extensions": ["dbaeumer.vscode-eslint", "editorconfig.editorconfig"] } }
+}

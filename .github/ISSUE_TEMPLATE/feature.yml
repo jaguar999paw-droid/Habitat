@@ -1,0 +1,11 @@
+name: Feature / improvement
+description: Propose a change
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes: { label: Problem or goal }
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes: { label: Proposed approach, description: "Which layer: engine, ai, backend, ml-service, frontend?" }

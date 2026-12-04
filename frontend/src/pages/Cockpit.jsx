@@ -86,7 +86,12 @@ const ENDPOINTS = [
   { id: 'health',   method: 'GET',  path: '/api/health',   label: 'GET  /health',   body: null },
   { id: 'analyze',  method: 'POST', path: '/api/analyze',  label: 'POST /analyze',
     body: { answers: { mainIdea: 'test', emotionalTruth: 'defiant', socialConflict: '' }, overrides: {}, inferenceOverrides: {} } },
-  { id: 'generate', method: 'POST', path: '/api/generate', label: 'POST /generate', body: null }, // skipped without apiKey
+  { id: 'generate', method: 'POST', path: '/api/generate', label: 'POST /generate',
+    // AI/agent keys are optional; keyless rule-based fallback generates a song with no key.
+    body: { persona: { archetype: 'Seeker', primaryEmotion: 'longing', languageMix: 'en' },
+            message: { coreMessage: 'test', emotionalTruth: 'test', socialConflict: '', mainIdea: 'test' },
+            structure: { conflictType: 'identity_rejection', sections: [{ type: 'verse_1' }, { type: 'chorus' }] },
+            style: {}, qualityLoop: false } },
   { id: 'sessions', method: 'GET',  path: '/api/sessions', label: 'GET  /sessions', body: null },
   { id: 'delta',    method: 'POST', path: '/api/delta',    label: 'POST /delta',
     body: { currentParsed: { emotions: [], conflicts: [], temporalProfile: {} }, sessionId: null } },
@@ -102,7 +107,8 @@ function EndpointTester() {
     const next = {}
     for (const ep of ENDPOINTS) {
       if (!ep.body && ep.method === 'POST') {
-        next[ep.id] = { status: 'skipped', ms: '-', note: 'requires apiKey' }
+        // not keyed on any API key; a bodyless POST is still keyless-safe
+        next[ep.id] = { status: 'skipped', ms: '-', note: 'no body' }
         continue
       }
       const t0 = Date.now()

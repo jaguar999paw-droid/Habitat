@@ -37,12 +37,59 @@ ml-service/**/__pycache__/
 .vscode/
 .idea/
 
-# Agent handoff and memory docs — keep local, never push
+# Internal software-development docs & agent handoffs — keep local, never push
+# (not relevant to users; nothing "loud" in the repo)
 NEXT_AGENT_*.md
 *_HANDOFF*.md
 *_MEMORY*.md
-HABITAT_AGENT_BRIEF_LOCAL.md
+*_BRIEF*.md
+*_BRIEF_LOCAL.md
+*_SUMMARY*.md
+*_COMPLETION*.md
+COMPLETION_*.md
+BRIEFING.md
+QUICK_REFERENCE.md
+HABITAT_AGENT_*.md
+HABITAT_MODERNIZATION_PLAN.md
+HOOKBOOK_JOURNAL_BUILD_BRIEF.md
+IMPLEMENTATION_*.md
+*_LOG.md
+STATUS.md
+*_STATUS.md
+*_PLAN.md
+*_PROMPT.md
+PROMPT.md
+ARCHITECTURE*.md
+ARCHITECTURE/
+AGENT_*.md
+*_AGENT_*.md
 
 # Vim swap files
 *.swp
 *.swo
+
+# Local-only working docs and archives (never pushed)
+CONTEXT.md
+.archive-docs/
+.archive-docs/docs/
+internal-docs/
+*_REVIEW*.md
+*_NOTES*.md
+
+# Third-party / copyrighted reference material and large binaries (keep locally, never push)
+*.pdf
+*.zip
+docs/*.jpg
+internal-docs/*.jpg
+
+# Runtime / temp
+*.tmp
+.habitat-sessions/
+
+# Design / architecture markdown — local development only, never exposed to users (moved to .archive-docs/docs/)
+docs/*.md
+!docs/contribution.md
+
+# LibreOffice / editor lock files
+.~lock.*#
+*~#

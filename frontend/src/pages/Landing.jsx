@@ -51,7 +51,10 @@ export default function Landing({ onStart, apiKey, onSaveApiKey, provider, onSet
   }
 
   function handleStart() {
-    if (!keyInput.trim() || igniting) return
+    // AI is OPTIONAL. The engine + services run on your identity alone;
+    // an API key only upgrades the FINAL songwriting step (and is never required to proceed).
+    if (igniting) return
+    if (keyInput.trim()) handleSave(keyInput)
     setIgniting(true)
     setTimeout(() => onStart(), 900)
   }
@@ -120,8 +123,13 @@ export default function Landing({ onStart, apiKey, onSaveApiKey, provider, onSet
           ))}
         </div>
 
-        {/* API Setup */}
+        {/* API Setup — OPTIONAL. AI is not required; it only powers the final songwriting step. */}
         <div className={styles.apiBox} style={{ animationDelay: '0.6s' }}>
+
+          <p className={styles.optionalNote}>
+            <strong>AI key optional.</strong> The engine and services map your identity on their own.
+            Add a key only if you want AI polish at the final songwriting step — you can proceed without one.
+          </p>
 
           {/* Provider selector */}
           <div className={styles.providerRow}>
@@ -164,7 +172,7 @@ export default function Landing({ onStart, apiKey, onSaveApiKey, provider, onSet
           {/* Key input */}
           <div className={styles.keySection}>
             <label className={styles.keyLabel}>
-              {provider === 'claude' ? 'ANTHROPIC API KEY' : 'OPENAI API KEY'}
+              {provider === 'claude' ? 'ANTHROPIC API KEY (OPTIONAL)' : 'OPENAI API KEY (OPTIONAL)'}
             </label>
             <div className={styles.keyRow}>
               <input
@@ -183,22 +191,21 @@ export default function Landing({ onStart, apiKey, onSaveApiKey, provider, onSet
                 {showKey ? '◉' : '○'}
               </button>
             </div>
-            <p className={styles.keyNote}>Stored in your browser. Sent to the local backend (localhost:3001) which calls the AI API — never leaves your machine.</p>
+            <p className={styles.keyNote}>Stored in your browser. Sent to the local backend (localhost:3001) which calls the AI API — never leaves your machine. Leave empty to run keyless on the built-in engine.</p>
           </div>
         </div>
 
-        {/* Enter button */}
+        {/* Enter button — always enabled; AI key is optional */}
         <button
           className={[styles.enterBtn, igniting ? styles.igniting : ''].join(' ')}
           onClick={handleStart}
-          disabled={!keyInput.trim()}
           style={{ animationDelay: '0.75s' }}
         >
           {igniting ? 'LOADING ENGINE...' : 'ENTER → EXCAVATE IDENTITY'}
         </button>
 
         {!keyInput.trim() && (
-          <p className={styles.keyWarning}>↑ API key required to proceed</p>
+          <p className={styles.keyWarning}>No AI key — running keyless on the Habitat engine. AI is optional and applies only at the final songwriting step.</p>
         )}
 
         {/* Bottom waveform art */}

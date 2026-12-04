@@ -91,7 +91,7 @@ echo ""
 
 cd "$PROJECT_ROOT"
 
-# Kill any existing services on these ports
+# Cleanup on exit: stop services WE started (we do not kill processes already on a port — see pick_port)
 cleanup() {
     echo ""
     echo -e "${YELLOW}Shutting down services...${NC}"
@@ -103,16 +103,29 @@ cleanup() {
 trap cleanup EXIT
 
 # ── Ports: env-configurable, auto-pick a free port if the default is taken ────
+# A port is unavailable if something is ALREADY LISTENING on it OR we already
+# allocated it in this run (services are started after all ports are chosen, so
+# we must reserve picks ourselves to avoid e.g. frontend colliding with backend).
+# NOTE: not `VAR=$(pick_port ...)` — command substitution would run in a subshell
+# and lose the reservation; pick_port assigns the named var in-place instead.
 port_in_use() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && { exec 3>&- 3<&-; return 0; } || return 1; }
-pick_port() { local p="$1"; while port_in_use "$p"; do p=$((p + 1)); done; echo "$p"; }
+_RESERVED_PORTS=""
+port_taken() { port_in_use "$1" || [[ " $_RESERVED_PORTS " == *" $1 "* ]]; }
+pick_port() { local var="$1" p="$2"; while port_taken "$p"; do p=$((p + 1)); done; _RESERVED_PORTS="$_RESERVED_PORTS $p"; printf -v "$var" '%s' "$p"; }
 
-ML_PORT="$(pick_port "${ML_PORT:-3002}")"
-BACKEND_PORT="$(pick_port "${PORT:-${BACKEND_PORT:-3001}}")"
-FRONTEND_PORT="$(pick_port "${VITE_PORT:-${FRONTEND_PORT:-3000}}")"
+pick_port ML_PORT "${ML_PORT:-3002}"
+pick_port BACKEND_PORT "${PORT:-${BACKEND_PORT:-3001}}"
+pick_port FRONTEND_PORT "${VITE_PORT:-${FRONTEND_PORT:-3000}}"
 ML_URL="http://127.0.0.1:${ML_PORT}"
 BACKEND_URL="http://127.0.0.1:${BACKEND_PORT}"
 FRONTEND_URL="http://127.0.0.1:${FRONTEND_PORT}"
 echo -e "  Ports: frontend=${FRONTEND_PORT} backend=${BACKEND_PORT} ml=${ML_PORT}"
+
+# CORS: always allow the EXACT frontend origin we just chose (ports may have shifted),
+# preserve any user-provided CORS_ORIGINS, keep safe defaults. Backend rejects unlisted origins.
+_DEFAULT_ORIGINS="http://localhost:${FRONTEND_PORT},http://127.0.0.1:${FRONTEND_PORT},http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173"
+if [ -n "${CORS_ORIGINS:-}" ]; then CORS_ORIGINS="${CORS_ORIGINS},${_DEFAULT_ORIGINS}"; else CORS_ORIGINS="${_DEFAULT_ORIGINS}"; fi
+export CORS_ORIGINS
 
 # Start ML Service
 echo -e "${YELLOW}→${NC} Starting ML Service (port ${ML_PORT})..."
@@ -121,11 +134,14 @@ ML_PORT="$ML_PORT" "${ML_PYTHON:-python3}" app.py > /tmp/sci-ml.log 2>&1 &
 ML_PID=$!
 echo -e "  ${GREEN}ML Service PID: $ML_PID${NC}"
 
-# Wait for ML service to be ready (non-fatal: engine degrades to rules)
+# Wait for ML service to be ready (non-fatal: engine degrades to rules).
+# NOTE: sentence-transformers/torch can take a while to import + load on CPU;
+# /ml/health returns HTTP 200 with status 'loading' until the model is loaded,
+# so we require status "ok" (not just any HTTP 200). Longer, tolerant window.
 echo "  Waiting for ML service to initialize..."
 ML_READY=0
-for i in {1..30}; do
-    if curl -s "$ML_URL/ml/health" > /dev/null 2>&1; then
+for i in {1..60}; do
+    if curl -s "$ML_URL/ml/health" 2>/dev/null | grep -q '"status":"ok"'; then
         echo -e "  ${GREEN}✓ ML Service ready${NC}"
         ML_READY=1
         break
@@ -139,7 +155,7 @@ echo ""
 # Start Backend
 echo -e "${YELLOW}→${NC} Starting Backend (port ${BACKEND_PORT})..."
 cd "$PROJECT_ROOT/backend"
-PORT="$BACKEND_PORT" ML_URL="$ML_URL" npm start > /tmp/sci-backend.log 2>&1 &
+PORT="$BACKEND_PORT" ML_URL="$ML_URL" CORS_ORIGINS="$CORS_ORIGINS" npm start > /tmp/sci-backend.log 2>&1 &
 BACKEND_PID=$!
 echo -e "  ${GREEN}Backend PID: $BACKEND_PID${NC}"
 
@@ -162,7 +178,7 @@ echo ""
 # Start Frontend
 echo -e "${YELLOW}→${NC} Starting Frontend (port ${FRONTEND_PORT})..."
 cd "$PROJECT_ROOT/frontend"
-VITE_PORT="$FRONTEND_PORT" VITE_API_TARGET="$BACKEND_URL" npm run dev > /tmp/sci-frontend.log 2>&1 &
+VITE_PORT="$FRONTEND_PORT" VITE_API_TARGET="$BACKEND_URL" VITE_BACKEND_URL="$BACKEND_URL" npm run dev > /tmp/sci-frontend.log 2>&1 &
 FRONTEND_PID=$!
 echo -e "  ${GREEN}Frontend PID: $FRONTEND_PID${NC}"
 

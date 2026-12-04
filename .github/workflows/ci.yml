@@ -1,61 +1,66 @@
-name: CI — Build & Test
+name: CI
 
 on:
   push:
-    branches: [main, develop]
-  pull_request:
     branches: [main]
+  pull_request:
+    branches: [main]          # NOT pull_request_target: fork PRs run with a read-only token and no secrets
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  backend:
-    name: Backend — install & lint
+  test:
+    name: Tests
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
-      - run: npm ci
-      - run: node -e "require('./server.js')" --check 2>/dev/null || node --check server.js
+      - run: npm ci --prefix backend
+      - run: node --check backend/server.js && for f in engine/*.js ai/*.js; do node --check "$f"; done
         name: Syntax check
+      - run: npm test           # offline: no network, no API keys, temp data dir
 
   frontend:
-    name: Frontend — install & build
+    name: Frontend build
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
-      - run: npm run build
-        name: Vite production build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: frontend-dist
-          path: frontend/dist/
-          retention-days: 7
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
 
-  engine:
-    name: Engine — JS syntax check
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: bash scripts/check-secrets.sh --history
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - name: Check all engine files
-        run: |
-          for f in engine/*.js ai/*.js; do
-            node --check "$f" && echo "OK  $f" || exit 1
-          done
+        with: { persist-credentials: false }
+      - uses: actions/dependency-review-action@v4
+        with: { fail-on-severity: high }

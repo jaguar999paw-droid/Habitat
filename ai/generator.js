@@ -136,9 +136,10 @@ function normalizeSection(section = {}, content = '', source = 'api') {
 
 async function generateSection({ section, persona, message, style, previousSections = [], apiKey, provider = 'claude', model }) {
   const { systemPrompt, userPrompt } = buildSectionPrompt(section, persona, message, style, previousSections);
-  const text = provider === 'openai'
+  const text = (provider === 'openai'
     ? await callOpenAI(systemPrompt, userPrompt, apiKey)
-    : await callClaude(systemPrompt, userPrompt, apiKey, model);
+    : await callClaude(systemPrompt, userPrompt, apiKey, model)).trim();
+  if (!text) throw new Error('AI returned an empty response.');   // empty keyed output → keyless fallback
   return normalizeSection(section, text, 'api');
 }
 
@@ -168,4 +169,5 @@ function formatSong(sections) {
 module.exports = {
   CLAUDE_MODELS, DEFAULT_CLAUDE_MODEL,
   generateSection, generateFullSong, formatSong, normalizeSection, streamClaudeTokens,
+  callClaude, callOpenAI,
 };

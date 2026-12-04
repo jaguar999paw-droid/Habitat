@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Run the test-suite before anything leaves your machine (fast, offline, no API keys needed).
+npm test --silent

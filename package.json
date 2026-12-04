@@ -1,7 +1,7 @@
 {
   "name": "habitat",
   "version": "2.1.0",
-  "description": "Habitat — AI Songwriting Engine",
+  "description": "Habitat \u2014 AI Songwriting Engine",
   "private": true,
   "scripts": {
     "install:all": "npm install --prefix backend && npm install --prefix frontend",
@@ -9,12 +9,30 @@
     "dev:backend": "npm start --prefix backend",
     "dev:frontend": "npm run dev --prefix frontend",
     "dev:ml": "bash ml-service/startup.sh",
-    "build": "npm run build --prefix frontend"
+    "build": "npm run build --prefix frontend",
+    "test": "node --test",
+    "test:unit": "node --test tests/engine.test.js",
+    "check:secrets": "bash scripts/check-secrets.sh",
+    "setup": "npm run install:all && git config core.hooksPath .githooks && echo \"Habitat dev setup complete (hooks enabled). No API keys needed: run in fallback mode.\"",
+    "upbringing": "bash scripts/upbringing.sh",
+    "seed:demo": "node scripts/seed-demo.js",
+    "security:sweep": "bash scripts/security-sweep.sh"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"
   },
-  "keywords": ["songwriting", "ai", "creative", "identity", "music", "kenya", "sheng"],
+  "keywords": [
+    "songwriting",
+    "ai",
+    "creative",
+    "identity",
+    "music",
+    "kenya",
+    "sheng"
+  ],
   "author": "jaguar999paw-droid",
-  "license": "MIT"
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  }
 }

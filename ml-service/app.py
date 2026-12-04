@@ -209,7 +209,7 @@ if __name__ == '__main__':
     warm_up()
     port = int(os.environ.get('ML_PORT', 3002))
     print(f"[SCI-ML] Starting on port {port}", flush=True)
-    app.run(host='0.0.0.0', port=port, debug=False)
+    app.run(host='0.0.0.0', port=port, debug=False, use_reloader=False)
 
 # ── Suggestive Writing Engine ─────────────────────────────────────────────────
 from suggest_engine import suggest_inline

@@ -235,7 +235,8 @@ export default function Generator({ analysis, apiKey, provider, model, onDone })
           <div className={styles.error}>
             <strong>Generation failed:</strong> {error}
             <p className={styles.errorHint}>
-              Verify your API key and that the backend is running on port 3001.
+              That hiccup is on the AI provider, not your identity — keyless mode always works.
+              Check the backend is running on port 3001, or clear your API key to use the built-in engine.
             </p>
           </div>
         )}

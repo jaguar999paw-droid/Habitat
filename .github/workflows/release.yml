@@ -19,6 +19,9 @@ jobs:
         with:
           node-version: 20
 
+      - name: Test (release is blocked if tests fail)
+        run: npm ci --prefix backend && npm test
+
       - name: Install frontend deps
         run: npm ci --prefix frontend
 

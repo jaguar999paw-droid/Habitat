@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Fast local guard: secrets + syntax of staged JS. Enabled by `npm run setup`.
+set -e
+bash scripts/check-secrets.sh --staged
+for f in $(git diff --cached --name-only --diff-filter=ACM | grep -E '\.(js|cjs)$' || true); do node --check "$f"; done

@@ -98,3 +98,50 @@ test('POST /api/debug/prompt returns assembled prompts per section, no API key',
   }
   assert.match(j.sections.find(s => s.key === 'verse_memory').userPrompt, /IDENTITY FRAME/);
 });
+
+
+// ── AI/agent API keys must not block song generation ─────────────────────────
+const { jsonResponse } = require('./helpers');
+
+test('POST /api/generate: unknown "agent" provider + no key → keyless song, not blocked', async () => {
+  const a = await (await post('/api/analyze', { answers: ANSWERS })).json();
+  const r = await post('/api/generate', { persona: a.persona, message: a.message, structure: a.structure, style: a.style, provider: 'agent', qualityLoop: false });
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.ok(j.success && j.sections.length > 0 && j.song);
+});
+
+test('POST /api/generate: invalid keyed provider failure falls back to keyless song, not blocked', async () => {
+  const a = await (await post('/api/analyze', { answers: ANSWERS })).json();
+  const m = mockAnthropic(() => jsonResponse(401, { error: { message: 'invalid x-api-key', type: 'authentication_error' } }));
+  try {
+    const r = await post('/api/generate', { persona: a.persona, message: a.message, structure: a.structure, style: a.style, apiKey: 'bad-key', qualityLoop: false });
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.ok(j.success && j.sections.length > 0 && j.song, 'keyed AI failure must not block song generation');
+    for (const s of j.sections) { assert.ok(s.content); assert.equal(s.lyrics, s.content); }
+  } finally { m.restore(); }
+});
+
+test('POST /api/section: keyed provider failure falls back to keyless section, not blocked', async () => {
+  const a = await (await post('/api/analyze', { answers: ANSWERS })).json();
+  const m = mockAnthropic(() => jsonResponse(401, { error: { message: 'invalid x-api-key', type: 'authentication_error' } }));
+  try {
+    const r = await post('/api/section', { section: a.structure.sections[0], persona: a.persona, message: a.message, style: a.style, apiKey: 'bad-key' });
+    assert.equal(r.status, 200);
+    const j = await r.json();
+    assert.ok(j.success && j.section && j.section.content, 'keyed AI failure must not block section regeneration');
+    assert.equal(j.section.source, 'fallback');
+  } finally { m.restore(); }
+});
+
+test('POST /api/section/stream: keyed provider failure streams keyless fallback, no error event', async () => {
+  const a = await (await post('/api/analyze', { answers: ANSWERS })).json();
+  const m = mockAnthropic(() => jsonResponse(401, { error: { message: 'invalid x-api-key', type: 'authentication_error' } }));
+  try {
+    const text = await (await post('/api/section/stream', { section: a.structure.sections[0], persona: a.persona, message: a.message, style: a.style, apiKey: 'bad-key' })).text();
+    const events = text.split('\n').filter(l => l.startsWith('data: ')).map(l => JSON.parse(l.slice(6)));
+    assert.ok(events.find(e => e.done), 'keyed AI failure must not block; keyless done streamed');
+    assert.equal(events.find(e => e.error), undefined, 'no error event for keyed-AI failure');
+  } finally { m.restore(); }
+});
