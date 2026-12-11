@@ -4,6 +4,11 @@ A thin, importable facade over :mod:`hookbook_service` plus schema helpers.
 Keeping the heavy lifting in ``hookbook_service`` means the Flask app and any
 Python consumer share exactly the same prosody analysis.
 
+The canonical persistence shape lives in ``engine/hookbookStore.js`` (Node).
+Python supplies the ``prosody``/``craft`` half of that record via
+``POST /hookbook/analyze``; the Node store falls back locally when this service
+is offline, so hook capture never blocks.
+
 Import from the ``ml-service`` directory (the same place ``app.py`` runs)::
 
     from modules.hook_book import analyze_lines, build_entry

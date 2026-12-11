@@ -44,9 +44,11 @@ async function analyzeRef(lyrics) {
       fetch(`${API}/devices`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lines }) }),
     ])
     const [scheme, devices] = await Promise.all([schemeRes.json(), devicesRes.json()])
-    const activeDevices = devices.devices
-      ? Object.entries(devices.devices).filter(([,v]) => v?.length > 0).map(([k]) => k)
-      : []
+    // ML /hookbook/devices returns a flat map: { alliteration: [...], ... }
+    const deviceMap = devices.devices && typeof devices.devices === 'object' ? devices.devices : devices
+    const activeDevices = Object.entries(deviceMap)
+      .filter(([, v]) => Array.isArray(v) ? v.length > 0 : Boolean(v))
+      .map(([k]) => k)
     return { scheme: scheme.scheme || '—', devices: activeDevices }
   } catch { return null }
 }

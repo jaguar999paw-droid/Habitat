@@ -101,6 +101,20 @@
 /* ── Shared controls ──────────────────────────────────────────────────────── */
 .row { display: flex; gap: 8px; align-items: stretch; }
 
+.saveRow {
+  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+}
+.checkLabel {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-family: var(--font-mono, 'Space Mono', monospace);
+  font-size: 9px; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--text-muted, #555); cursor: pointer;
+}
+.saveNote {
+  font-family: var(--font-mono, 'Space Mono', monospace);
+  font-size: 10px; color: var(--green, #00ff88); letter-spacing: 0.5px;
+}
+
 .select, .input {
   flex: 1;
   background: var(--surface2, #0e0e18);

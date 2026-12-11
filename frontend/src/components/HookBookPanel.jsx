@@ -36,6 +36,33 @@ async function post(endpoint, body) {
 
 function WriteTab() {
   const [text, setText] = useState('')
+  const [status, setStatus] = useState('spark')
+  const [sectionRole, setSectionRole] = useState('')
+  const [titleCandidate, setTitleCandidate] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saved, setSaved] = useState(null)
+  const [err, setErr] = useState('')
+
+  async function saveHook() {
+    if (!text.trim()) return
+    setSaving(true); setErr(''); setSaved(null)
+    try {
+      const data = await post('hooks', {
+        text: text.trim(),
+        origin: 'manual',
+        status,
+        sectionRole: sectionRole || null,
+        titleCandidate,
+      })
+      setSaved(data)
+      if (!data.deduplicated) setText('')
+    } catch (e) {
+      setErr('Could not save — is the backend running?')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return (
     <div className={styles.tabBody}>
       <SuggestiveEditor
@@ -51,6 +78,58 @@ NLP feedback appears live on the right."
         showNextLines={true}
         focusable={true}
       />
+
+      <div className={styles.saveRow}>
+        <select
+          className={styles.select}
+          value={sectionRole}
+          onChange={e => setSectionRole(e.target.value)}
+          aria-label="Section role"
+        >
+          <option value="">section role…</option>
+          <option value="chorus">chorus</option>
+          <option value="pre-chorus">pre-chorus</option>
+          <option value="post-hook">post-hook</option>
+          <option value="opener">opener</option>
+        </select>
+
+        <select
+          className={styles.select}
+          value={status}
+          onChange={e => setStatus(e.target.value)}
+          aria-label="Hook status"
+        >
+          <option value="spark">raw spark</option>
+          <option value="forging">forging</option>
+          <option value="locked">locked</option>
+        </select>
+
+        <label className={styles.checkLabel}>
+          <input
+            type="checkbox"
+            checked={titleCandidate}
+            onChange={e => setTitleCandidate(e.target.checked)}
+          />
+          title candidate
+        </label>
+
+        <button
+          className={styles.runBtn}
+          onClick={saveHook}
+          disabled={saving || !text.trim()}
+        >
+          {saving ? 'Saving…' : 'Save Hook'}
+        </button>
+      </div>
+
+      {err && <p className={styles.errMsg}>{err}</p>}
+      {saved && (
+        <p className={styles.saveNote}>
+          {saved.deduplicated
+            ? 'Already in your Hook Book.'
+            : `Saved · ${saved.hook?.prosody?.syllables ?? '—'} syllables · ${saved.hook?.prosody?.meter || 'free verse'}`}
+        </p>
+      )}
     </div>
   )
 }
@@ -210,17 +289,17 @@ function RhymesTab() {
       {result && (
         <div className={styles.results}>
           <div className={styles.rhymeSection}>
-            <p className={styles.blockLabel}>PERFECT RHYMES <span className={styles.cnt}>{result.perfect?.length || 0}</span></p>
+            <p className={styles.blockLabel}>PERFECT RHYMES <span className={styles.cnt}>{result.rhymes?.length || 0}</span></p>
             <div className={styles.swatchGrid}>
-              {result.perfect?.length ? result.perfect.map((w,i) => (
+              {result.rhymes?.length ? result.rhymes.map((w,i) => (
                 <span key={i} className={styles.swatchGreen}>{w}</span>
               )) : <span className={styles.none}>none found</span>}
             </div>
           </div>
           <div className={styles.rhymeSection}>
-            <p className={styles.blockLabel}>NEAR RHYMES <span className={styles.cnt}>{result.near?.length || 0}</span></p>
+            <p className={styles.blockLabel}>NEAR RHYMES <span className={styles.cnt}>{result.near_rhymes?.length || 0}</span></p>
             <div className={styles.swatchGrid}>
-              {result.near?.length ? result.near.map((w,i) => (
+              {result.near_rhymes?.length ? result.near_rhymes.map((w,i) => (
                 <span key={i} className={styles.swatchMagenta}>{w}</span>
               )) : <span className={styles.none}>none found</span>}
             </div>
@@ -268,7 +347,7 @@ function SynonymsTab() {
         <div className={styles.results}>
           <p className={styles.blockLabel}>SONGWRITING SYNONYMS FOR <em>{word}</em></p>
           <div className={styles.swatchGrid}>
-            {result.synonyms?.length ? result.synonyms.map((w, i) => (
+            {result.suggestions?.length ? result.suggestions.map((w, i) => (
               <span key={i} className={styles.swatchGreen}>{w}</span>
             )) : <span className={styles.none}>No synonyms in dictionary for that word. Try: love, pain, fire, hope, lost, run…</span>}
           </div>

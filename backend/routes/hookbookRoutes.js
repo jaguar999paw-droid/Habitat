@@ -10,6 +10,7 @@
 
 const express = require('express');
 const router = express.Router();
+const { ML_URL } = require('../config');
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Constants
@@ -31,6 +32,97 @@ const PEAK_LOCATIONS = [
   'bridge',
   'outro',
 ];
+
+const ENRICH_TIMEOUT_MS = parseInt(process.env.ML_TIMEOUT_MS, 10) || 2500;
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Hook capture: enrichment
+// ──────────────────────────────────────────────────────────────────────────────
+
+const SHENG_HINTS = [
+  'manze', 'buda', 'niaje', 'poa', 'sema', 'fiti', 'mtaa', 'chali', 'dame',
+  'sawa', 'maze', 'vipi', 'rada', 'mambo', 'ghali', 'raha', 'noma', 'jaba',
+  'safi', 'cheza', 'ingia', 'toa', 'enda', 'kuja', 'pesa', 'kazi', 'nyumba',
+];
+const SW_HINTS = ['na', 'ni', 'wa', 'kwa', 'ya', 'la', 'mimi', 'wewe', 'yeye', 'sisi', 'watu', 'moyo', 'upendo', 'maisha'];
+
+function detectLanguageMix(text) {
+  const words = String(text || '').toLowerCase().match(/\b[a-z']+\b/g) || [];
+  const set = new Set(words);
+  const sheng = SHENG_HINTS.some(w => set.has(w));
+  const sw = SW_HINTS.some(w => set.has(w));
+  const mix = ['en'];
+  if (sw) mix.push('sw');
+  if (sheng) mix.push('sheng');
+  return mix;
+}
+
+function countSyllablesFallback(text) {
+  const words = String(text || '').match(/[\w']+/g) || [];
+  return words.reduce((sum, word) => {
+    const groups = word.toLowerCase().replace(/[^a-z]/g, '').match(/[aeiouy]+/g);
+    return sum + Math.max(1, groups ? groups.length : 1);
+  }, 0);
+}
+
+function fallbackProsody(text) {
+  const n = countSyllablesFallback(text);
+  return {
+    syllables: n,
+    stress: n ? Array.from({ length: n }, () => 'U').join(' ') : null,
+    meter: 'free verse',
+    rhymeScheme: 'FREE',
+    bpmFeel: null,
+    source: 'fallback',
+  };
+}
+
+function mapMlAnalysis(text, data) {
+  const syl = Array.isArray(data.syllables) ? data.syllables[0] : null;
+  const stress = Array.isArray(data.stress) ? data.stress[0] : null;
+  return {
+    prosody: {
+      syllables: syl && Number.isFinite(syl.total) ? syl.total : countSyllablesFallback(text),
+      stress: stress?.pattern || null,
+      meter: stress?.meter || null,
+      rhymeScheme: data.scheme || 'FREE',
+      bpmFeel: null,
+      source: 'ml',
+    },
+    craft: {
+      devices: data.devices && typeof data.devices === 'object' ? data.devices : {},
+      dictionLevel: null,
+      languageMix: detectLanguageMix(text),
+    },
+  };
+}
+
+/**
+ * Ask the ML service for prosody/craft. Never blocks capture: on any failure
+ * returns a deterministic local fallback.
+ */
+async function enrichHook(text) {
+  const fallback = {
+    prosody: fallbackProsody(text),
+    craft: { devices: {}, dictionLevel: null, languageMix: detectLanguageMix(text) },
+  };
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ENRICH_TIMEOUT_MS);
+    const res = await fetch(`${ML_URL}/hookbook/analyze`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ lines: [text] }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return fallback;
+    return mapMlAnalysis(text, await res.json());
+  } catch {
+    return fallback;
+  }
+}
+
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Helpers
@@ -348,8 +440,73 @@ router.get('/hooks', (req, res) => {
 });
 
 /**
+ * POST /api/hookbook/hooks
+ * Create a hook. Prosody/craft are enriched from the ML service, with a
+ * deterministic fallback when ML is offline. Duplicate text returns the
+ * existing hook instead of creating a second row.
+ */
+router.post('/hooks', async (req, res) => {
+  try {
+    const hookbookStore = require('../../engine/hookbookStore');
+    const body = req.body || {};
+    const text = String(body.text || '').trim();
+    if (!text) return res.status(400).json({ error: 'text is required' });
+    if (text.length > 500) return res.status(400).json({ error: 'text must be 500 characters or fewer' });
+
+    const existing = hookbookStore.findByText(text);
+    if (existing) return res.json({ success: true, hook: existing, deduplicated: true });
+
+    const enriched = await enrichHook(text);
+    const { hook } = hookbookStore.createHook({
+      text,
+      origin: body.origin,
+      sectionRole: body.sectionRole,
+      status: body.status,
+      titleCandidate: body.titleCandidate,
+      identity: body.identity,
+      prosody: body.prosody || enriched.prosody,
+      craft: body.craft || enriched.craft,
+      features: body.features,
+      confidence: body.confidence,
+    });
+    res.status(201).json({ success: true, hook, deduplicated: false });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message || 'Failed to create hook' });
+  }
+});
+
+/**
+ * PATCH /api/hookbook/hooks/:id
+ * Partial update (text, status, sectionRole, titleCandidate, identity, prosody, craft).
+ */
+router.patch('/hooks/:id', (req, res) => {
+  try {
+    const hookbookStore = require('../../engine/hookbookStore');
+    const hook = hookbookStore.updateHook(req.params.id, req.body || {});
+    if (!hook) return res.status(404).json({ error: 'Hook not found' });
+    res.json({ success: true, hook });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message || 'Update failed' });
+  }
+});
+
+/**
+ * DELETE /api/hookbook/hooks/:id
+ */
+router.delete('/hooks/:id', (req, res) => {
+  try {
+    const hookbookStore = require('../../engine/hookbookStore');
+    const removed = hookbookStore.deleteHook(req.params.id);
+    if (!removed) return res.status(404).json({ error: 'Hook not found' });
+    res.json({ success: true, removed: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Delete failed', message: err.message });
+  }
+});
+
+/**
  * POST /api/hookbook/hooks/:id/lock
- * Toggle lock state on a hook
+ * Toggle lock state. Kept for backwards compatibility; `status` is synced.
  */
 router.post('/hooks/:id/lock', (req, res) => {
   try {
@@ -357,9 +514,9 @@ router.post('/hooks/:id/lock', (req, res) => {
     const store = hookbookStore.getStore();
     const hook = (store.hooks || []).find(h => h.id === req.params.id);
     if (!hook) return res.status(404).json({ error: 'Hook not found' });
-    hook.locked = !hook.locked;
-    hookbookStore.save(store);
-    res.json({ success: true, hook });
+    const nextLocked = typeof req.body?.locked === 'boolean' ? req.body.locked : !hook.locked;
+    const updated = hookbookStore.updateHook(hook.id, { locked: nextLocked });
+    res.json({ success: true, hook: updated });
   } catch (err) {
     res.status(500).json({ error: 'Lock failed', message: err.message });
   }

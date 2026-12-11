@@ -58,6 +58,18 @@ CI (`.github/workflows/ci.yml`) runs syntax checks, `npm test`, secret scan, and
 
 Every critical change to the architecture, AI-optional contract, security posture, and tooling is recorded here. Newest first. **Date convention:** repo timestamps are ISO; today is 2026-12-11.
 
+### Hook Book Phase 0–1: persistent craft engine (2026-12-11)  ⭐
+
+Turned the Hook Book from a read-only analysis drawer into a persistent, schema-aware craft store.
+
+- **Canonical schema + CRUD.** `engine/hookbookStore.js` now normalises every record (legacy files still load), dedupes by case-insensitive text, writes atomically, and exposes `createHook` / `updateHook` / `deleteHook` / `findByText`.
+- **New API.** `POST /api/hookbook/hooks`, `PATCH /api/hookbook/hooks/:id`, `DELETE /api/hookbook/hooks/:id`; the lock route now syncs `status`/`locked`.
+- **Enrichment at capture.** New hooks get `prosody` (syllables, stress, meter, rhyme scheme) and `craft` (devices, language mix) from ML `/hookbook/analyze`, with a **deterministic fallback** when ML is offline. `mtaa`/`sheng` vocabulary is detected into `languageMix`.
+- **UI wiring.** WRITE tab saves hooks with `sectionRole` / `status` / `titleCandidate`; `HookField` add/lock/delete now persist. Fixed the broken Rhymes (`rhymes`), Synonyms (`suggestions`) and HookWorksheet (`devices`) field mismatches.
+- **Tests.** New `tests/hookbook.test.js`: store round-trip, dedup, API validation, ML-offline fallback enrichment, PATCH/lock/delete contract.
+
+**Verified:** `npm test` → **39/39 pass**; `npm run build` → success. Design/decision record: `.archive-docs/docs/HOOKBOOK_INTEGRATION.md` (local-only). Phase 2 (Hook → Cockpit anchor → Generator) remains designed but unbuilt.
+
 ### Clean-main cleanup: docs quarantine, doc drift, UI gaps, ML stubs (2026-12-11)  ⭐
 
 Four workstreams landed on top of the clean `fix/identity-pipeline` state (now merged to `main`):

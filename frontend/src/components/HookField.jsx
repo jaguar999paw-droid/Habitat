@@ -14,7 +14,7 @@
 import { useState, useEffect } from 'react'
 import styles from './HookField.module.css'
 
-const API = 'http://localhost:3001/api/hookbook'
+const API = (import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001') + '/api/hookbook'
 
 const TAGS = {
   sentence_type: 'Sentence Type',
@@ -44,7 +44,7 @@ export default function HookField({ mode = 'reservoir', hooks = [], onHooksChang
           // Initialize lock states
           const states = {}
           loadedHooks.forEach(h => {
-            states[h.id] = h.state === 'LOCKED'
+            states[h.id] = h.locked || h.status === 'locked'
           })
           setLockStates(states)
         }
@@ -55,56 +55,61 @@ export default function HookField({ mode = 'reservoir', hooks = [], onHooksChang
     loadHooks()
   }, [onHooksChange])
 
-  // Add new hook
+  // Add new hook — persisted through the canonical CRUD endpoint
   const handleAddHook = async () => {
     if (!newHookText.trim()) return
-
-    const newHook = {
-      id: `hook_${Date.now()}`,
-      text: newHookText,
-      state: 'LIQUID',
-      timestamp: Date.now(),
-      metadata: {
-        sentence_type: 'statement',
-        temporal_stance: 'present',
-        emotional_weight: 5,
-        pronoun_type: 'first',
-        repetition_score: 0,
-      },
+    setLoading(true)
+    try {
+      const res = await fetch(`${API}/hooks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: newHookText.trim(), origin: 'manual', status: 'spark' }),
+      })
+      if (!res.ok) throw new Error('Save failed')
+      const data = await res.json()
+      const saved = data.hook
+      setLocalHooks(prev => {
+        const withoutDup = prev.filter(h => h.id !== saved.id)
+        const updated = [saved, ...withoutDup]
+        onHooksChange(updated)
+        return updated
+      })
+      setLockStates(prev => ({ ...prev, [saved.id]: saved.locked || saved.status === 'locked' }))
+      setNewHookText('')
+    } catch (err) {
+      console.error('Failed to save hook:', err)
+    } finally {
+      setLoading(false)
     }
-
-    setLocalHooks(prev => {
-      const updated = [...prev, newHook]
-      onHooksChange(updated)
-      return updated
-    })
-
-    setNewHookText('')
   }
 
   // Toggle lock state
   const handleToggleLock = async (hookId) => {
     try {
-      const newState = lockStates[hookId] ? 'LIQUID' : 'LOCKED'
+      const newLocked = !lockStates[hookId]
       const res = await fetch(`${API}/hooks/${hookId}/lock`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ state: newState }),
+        body: JSON.stringify({ locked: newLocked }),
       })
 
       if (res.ok) {
-        setLockStates(prev => ({
-          ...prev,
-          [hookId]: newState === 'LOCKED',
-        }))
+        const data = await res.json()
+        setLockStates(prev => ({ ...prev, [hookId]: data.hook.locked }))
+        setLocalHooks(prev => prev.map(h => h.id === hookId ? data.hook : h))
       }
     } catch (err) {
       console.error('Failed to toggle lock:', err)
     }
   }
 
-  // Remove hook
-  const handleRemoveHook = (hookId) => {
+  // Remove hook — persisted
+  const handleRemoveHook = async (hookId) => {
+    try {
+      await fetch(`${API}/hooks/${hookId}`, { method: 'DELETE' })
+    } catch (err) {
+      console.error('Failed to delete hook:', err)
+    }
     const updated = localHooks.filter(h => h.id !== hookId)
     setLocalHooks(updated)
     onHooksChange(updated)
@@ -171,17 +176,20 @@ export default function HookField({ mode = 'reservoir', hooks = [], onHooksChang
                 <div className={styles.hookText}>{hook.text}</div>
 
                 {/* Soft tags in insight mode */}
-                {mode === 'insight' && hook.metadata && (
+                {mode === 'insight' && (hook.features || hook.metadata) && (
                   <div className={styles.metadataTags}>
-                    {hook.metadata.sentence_type && (
+                    {(hook.features || hook.metadata).sentence_type && (
                       <span className={styles.tag}>
-                        {TAGS.sentence_type}: {hook.metadata.sentence_type}
+                        {TAGS.sentence_type}: {(hook.features || hook.metadata).sentence_type}
                       </span>
                     )}
-                    {hook.metadata.temporal_stance && (
+                    {(hook.features || hook.metadata).temporal_stance && (
                       <span className={styles.tag}>
-                        {TAGS.temporal_stance}: {hook.metadata.temporal_stance}
+                        {TAGS.temporal_stance}: {(hook.features || hook.metadata).temporal_stance}
                       </span>
+                    )}
+                    {hook.prosody?.meter && (
+                      <span className={styles.tag}>Meter: {hook.prosody.meter}</span>
                     )}
                   </div>
                 )}

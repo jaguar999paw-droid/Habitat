@@ -14,7 +14,6 @@
 import { useState } from 'react'
 import Landing        from './pages/Landing'
 import JournalPage    from './pages/JournalPage'
-import HookWorksheet  from './pages/HookWorksheet'
 import Cockpit        from './pages/Cockpit'
 import CockpitPreview from './pages/CockpitPreview'
 import Generator      from './pages/Generator'
