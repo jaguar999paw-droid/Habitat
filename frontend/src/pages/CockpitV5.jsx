@@ -47,9 +47,35 @@ function defaultState() {
     },
     archetype: null,
     primaryEmotion: null,
+    emotionalTruth: '',
+    socialConflict: '',
+    duality: null,
+    pireStage: null,
     languageMix: ['en'],
     energy: 60,
     coherenceScore: 0,
+  }
+}
+
+/** Map a synthesis payload onto Cockpit state (tolerant of both contracts). */
+function hydrateFromSynthesis(s, data = {}) {
+  const pre = data.cockpitPrefill || {}
+  const mix = data.languageMix || pre.languageMix
+  const langArray = Array.isArray(mix)
+    ? mix
+    : mix && typeof mix === 'object'
+      ? ['english', 'kiswahili', 'sheng'].filter(k => mix[k]).map(k => ({ english: 'en', kiswahili: 'sw', sheng: 'sheng' }[k]))
+      : s.languageMix
+
+  return {
+    ...s,
+    archetype:        data.recommendedArchetype || data.archetype || pre.recommendedArchetype || pre.archetype || s.archetype,
+    primaryEmotion:   data.dominantEmotion || pre.primaryEmotion || s.primaryEmotion,
+    emotionalTruth:   data.emotionalTruth || pre.emotionalTruth || s.emotionalTruth,
+    socialConflict:   data.socialConflict || pre.socialConflict || s.socialConflict,
+    duality:          data.duality || pre.duality || s.duality,
+    pireStage:        data.pireStage || pre.pireStage || s.pireStage,
+    languageMix:      langArray,
   }
 }
 
@@ -72,7 +98,7 @@ export default function CockpitV5({ preFill = null, onDone = () => {} }) {
   // Apply preFill from JournalPage synthesis on mount
   useEffect(() => {
     if (preFill) {
-      setState(s => ({ ...s, ...preFill }))
+      setState(s => hydrateFromSynthesis(s, preFill))
     }
   }, []) // eslint-disable-line
 
@@ -112,10 +138,12 @@ export default function CockpitV5({ preFill = null, onDone = () => {} }) {
 
       const data = await res.json()
 
-      // Update state with extracted hooks and refresh profile
-      if (data.extractedHooks) {
-        setState(s => ({ ...s, hooks: data.extractedHooks }))
-      }
+      // Update state with extracted hooks and identity hydration
+      setState(s => {
+        const next = hydrateFromSynthesis(s, data)
+        if (data.extractedHooks) next.hooks = data.extractedHooks
+        return next
+      })
 
       // Fetch updated identity profile
       const profileRes = await fetch(`${BACKEND}/api/hookbook/profile`)
@@ -169,12 +197,12 @@ export default function CockpitV5({ preFill = null, onDone = () => {} }) {
   // ── Proceed to generation ─────────────────────────────────────────────────
   function handleProceed() {
     const answers = {
-      whoAreYouNot:   state.journalEntry || '',
-      emotionalTruth: state.emotions.length
-        ? state.emotions.join(', ')
-        : (state.primaryEmotion || 'personal truth'),
-      socialConflict: '',
-      mainIdea:       state.identityProfile?.mainIdea || '',
+      whoAreYouNot:   state.duality?.whatNot || state.journalEntry || '',
+      emotionalTruth: state.emotionalTruth
+        || (state.emotions.length ? state.emotions.join(', ') : (state.primaryEmotion || 'personal truth')),
+      socialConflict: state.socialConflict || '',
+      mainIdea:       state.duality?.what || state.identityProfile?.mainIdea || '',
+      pireStage:      state.pireStage || null,
       referenceText:  '',
       overrides: {
         rawness:        state.knobSliders.rawness,
@@ -211,6 +239,14 @@ export default function CockpitV5({ preFill = null, onDone = () => {} }) {
             <span className={styles.zoneLabel}>Journal</span>
             <span className={styles.zoneBadge}>Input Surface</span>
           </div>
+          {(state.duality || state.emotionalTruth || state.pireStage) && (
+            <div className={styles.hydrationStrip}>
+              <span className={styles.hydrationLead}>◈ HYDRATED</span>
+              {state.archetype && <span className={styles.hydrationChip}>{state.archetype}</span>}
+              {state.pireStage && <span className={styles.hydrationChip}>{state.pireStage}</span>}
+              {state.duality?.axis && <span className={styles.hydrationChip}>{state.duality.axis}</span>}
+            </div>
+          )}
           <div className={styles.zoneBody}>
             <SuggestiveEditor
               value={state.journalEntry}

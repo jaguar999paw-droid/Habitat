@@ -6,13 +6,22 @@ import styles from './LanguageMixChart.module.css'
 
 const COLORS = ['#22dd77', '#ff6666', '#00d9ff']
 
+const LABELS = { en: 'English', english: 'English', sw: 'Kiswahili', kiswahili: 'Kiswahili', sheng: 'Sheng', sh: 'Sheng' }
+
 export default function LanguageMixChart({ mix = ['en'] }) {
-  // Default data
-  const data = [
-    { name: 'English', value: 60 },
-    { name: 'Swahili', value: 30 },
-    { name: 'Sheng', value: 10 },
-  ]
+  // Normalise an array of active languages (or an {english,kiswahili,sheng}
+  // object) into a chart. Presence-based, so the shares are indicative rather
+  // than measured token counts; the tooltip says so.
+  const active = Array.isArray(mix)
+    ? mix
+    : mix && typeof mix === 'object'
+      ? Object.keys(mix).filter(k => mix[k])
+      : ['en']
+  const names = [...new Set(active.map(k => LABELS[k] || k))]
+  const share = names.length ? Math.round(100 / names.length) : 100
+  const data = names.length
+    ? names.map((name, i) => ({ name, value: i === names.length - 1 ? 100 - share * (names.length - 1) : share }))
+    : [{ name: 'English', value: 100 }]
 
   return (
     <div className={styles.container}>

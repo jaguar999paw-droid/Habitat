@@ -126,6 +126,33 @@
   opacity: 0.6;
 }
 
+/* Journal → Cockpit hydration strip */
+.hydrationStrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--grey-dark);
+  background: rgba(0, 255, 136, 0.04);
+}
+.hydrationLead {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 2px;
+  color: var(--green);
+}
+.hydrationChip {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.5px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 255, 136, 0.22);
+  color: var(--text-dim);
+  text-transform: capitalize;
+}
+
 /* ── Zone body ───────────────────────────────────────────────────────────── */
 .zoneBody {
   flex: 1;

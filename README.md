@@ -58,6 +58,18 @@ CI (`.github/workflows/ci.yml`) runs syntax checks, `npm test`, secret scan, and
 
 Every critical change to the architecture, AI-optional contract, security posture, and tooling is recorded here. Newest first. **Date convention:** repo timestamps are ISO; today is 2026-12-11.
 
+### Journal: identity excavation pipeline + Hook Book bridge (2026-12-11)  ⭐
+
+Journaling is now a real upstream acquisition engine, not a text box.
+
+- **Fixed a silent break:** the UI posted `{ entries }` but the backend ignored that key and synthesised its own (empty) store, so synthesis returned nothing. `POST /api/journal/synthesize` now accepts client-held entries and still supports the legacy raw-text path.
+- **Richer synthesis** via new `engine/journalSynthesizer.js`: `duality { what, whatNot, axis }`, `pireStage`, EN/SW/Sheng `languageMix` (verbatim, never rewritten), `recommendedArchetype`, `contradictions`, and 3–5 scored **high-voltage lines**.
+- **Capture safeguards:** 30 s non-disruptive draft auto-save, clickable emotion **breadcrumb timeline**, and selection → **“Extract to Hook Book”** (plus a `+` on each high-voltage line).
+- **Cockpit hydration:** `hydrateFromSynthesis()` maps archetype, emotion, duality, PIRE and language mix into Cockpit; generated `answers` now use `duality.whatNot` / `duality.what` / `emotionalTruth` / `socialConflict`.
+- **Tests:** new `tests/journal.test.js` (9 tests). Full suite **48/48 pass**; `npm run build` succeeds.
+
+Design/decision record: `.archive-docs/docs/JOURNAL_INTEGRATION.md` (local-only).
+
 ### Hook Book Phase 0–1: persistent craft engine (2026-12-11)  ⭐
 
 Turned the Hook Book from a read-only analysis drawer into a persistent, schema-aware craft store.

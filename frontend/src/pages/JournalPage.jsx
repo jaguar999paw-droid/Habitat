@@ -16,8 +16,11 @@ import { LANGUAGES, getPrompts, getEmotions, getUI, EMOTION_ICONS } from '../i18
 
 const STORAGE_KEY = 'sci_journal_entries'
 const LANG_KEY = 'sci_language'
+const DRAFT_KEY = 'sci_journal_draft'
+const API_BASE = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001'
 
 const DURATIONS = [5, 10, 15]
+const AUTOSAVE_MS = 30000
 
 function loadEntries() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]') } catch { return [] }
@@ -25,17 +28,27 @@ function loadEntries() {
 function saveEntries(entries) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries.slice(-30))) } catch {}
 }
+function loadDraft() {
+  try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null') } catch { return null }
+}
+function clearDraft() {
+  try { localStorage.removeItem(DRAFT_KEY) } catch {}
+}
+function persistDraft(draft) {
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify(draft)) } catch {}
+}
 
 function formatDate(ts) {
   return new Date(ts).toLocaleDateString('en-KE', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
 export default function JournalPage({ onContinue, onSkip }) {
+  const draft = loadDraft()
   const [lang,         setLang]         = useState(() => localStorage.getItem(LANG_KEY) || 'en')
   const [entries,      setEntries]      = useState(() => loadEntries())
-  const [text,         setText]         = useState('')
-  const [emotions,     setEmotions]     = useState([])
-  const [promptIdx,    setPromptIdx]    = useState(() => Math.floor(Math.random() * getPrompts(lang).length))
+  const [text,         setText]         = useState(() => draft?.text || '')
+  const [emotions,     setEmotions]     = useState(() => draft?.emotions || [])
+  const [promptIdx,    setPromptIdx]    = useState(() => draft?.promptIdx ?? Math.floor(Math.random() * getPrompts(lang).length))
   const [duration,     setDuration]     = useState(10)
   const [timerSecs,    setTimerSecs]    = useState(null)   // null = not started
   const [timerRunning, setTimerRunning] = useState(false)
@@ -43,9 +56,57 @@ export default function JournalPage({ onContinue, onSkip }) {
   const [synthesizing, setSynthesizing] = useState(false)
   const [synthResult,  setSynthResult]  = useState(null)
   const [saved,        setSaved]        = useState(false)
+  const [breadcrumbs,  setBreadcrumbs]  = useState(() => draft?.breadcrumbs || [])
+  const [selection,    setSelection]    = useState(null)   // { text, x, y }
+  const [hookToast,    setHookToast]    = useState('')
+  const [draftNote,    setDraftNote]    = useState(() => draft ? 'Draft restored' : '')
   const intervalRef = useRef(null)
   const textareaRef = useRef(null)
+  const editorWrapRef = useRef(null)
   const [focusMode, setFocusMode] = useState(false)
+
+  // Keep the newest text available to interval callbacks without re-arming them.
+  const textRef = useRef(text)
+  useEffect(() => { textRef.current = text }, [text])
+  const emotionsRef = useRef(emotions)
+  useEffect(() => { emotionsRef.current = emotions }, [emotions])
+
+  // ── Breadcrumbs + 30 s non-disruptive auto-save ───────────────────────────
+  const breadcrumbsRef = useRef(breadcrumbs)
+  useEffect(() => { breadcrumbsRef.current = breadcrumbs }, [breadcrumbs])
+
+  function pushBreadcrumb(force = false) {
+    const words = textRef.current.trim() ? textRef.current.trim().split(/\s+/).length : 0
+    if (!force && words === 0) return
+    setBreadcrumbs(prev => {
+      const last = prev[prev.length - 1]
+      if (!force && last && last.words === words && last.emotions.length === emotionsRef.current.length) return prev
+      return [...prev, {
+        at: Date.now(),
+        words,
+        emotions: [...emotionsRef.current],
+        offset: textRef.current.length,
+      }].slice(-60)
+    })
+  }
+
+  useEffect(() => {
+    if (view !== 'write') return undefined
+    const id = setInterval(() => {
+      const body = textRef.current.trim()
+      if (!body) return
+      persistDraft({
+        text: textRef.current,
+        emotions: emotionsRef.current,
+        promptIdx,
+        breadcrumbs: breadcrumbsRef.current,
+        savedAt: Date.now(),
+      })
+      pushBreadcrumb()
+      setDraftNote(`Draft auto-saved ${new Date().toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })}`)
+    }, AUTOSAVE_MS)
+    return () => clearInterval(id)
+  }, [view, promptIdx])
 
   // ── Timer ──────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -72,12 +133,88 @@ export default function JournalPage({ onContinue, onSkip }) {
 
   function saveEntry() {
     if (!text.trim()) return
-    const entry = { text: text.trim(), emotions, timestamp: Date.now(), promptIdx }
+    const entry = {
+      text: text.trim(),
+      emotions,
+      timestamp: Date.now(),
+      promptIdx,
+      metadata: { breadcrumbs: breadcrumbs.length ? breadcrumbs : [{ at: Date.now(), words: text.trim().split(/\s+/).length, emotions }] },
+    }
     const updated = [...entries, entry]
     setEntries(updated)
     saveEntries(updated)
+    clearDraft()
+    setBreadcrumbs([])
     setSaved(true)
+    setDraftNote('')
     setTimeout(() => setSaved(false), 2000)
+
+    // Non-blocking backend persistence. A failed sync never blocks capture.
+    fetch(`${API_BASE}/api/journal/entries`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entry),
+    }).catch(() => {})
+  }
+
+  // ── Selection → Hook Book ──────────────────────────────────────────────────
+  function handleEditorMouseUp() {
+    // Let the browser settle the selection first.
+    setTimeout(() => {
+      const sel = window.getSelection()
+      if (!sel || sel.isCollapsed || !sel.rangeCount) { setSelection(null); return }
+      const range = sel.getRangeAt(0)
+      if (!editorWrapRef.current?.contains(range.commonAncestorContainer)) return
+      const picked = sel.toString().trim()
+      if (picked.length < 4) { setSelection(null); return }
+      const rect = range.getBoundingClientRect()
+      setSelection({
+        text: picked.slice(0, 500),
+        x: Math.min(Math.max(rect.left, 12), window.innerWidth - 190),
+        y: Math.max(rect.top - 44, 8),
+      })
+    }, 0)
+  }
+
+  async function extractSelection() {
+    if (!selection?.text) return
+    const picked = selection.text
+    setSelection(null)
+    try {
+      const res = await fetch(`${API_BASE}/api/hookbook/hooks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: picked, origin: 'journal', status: 'spark' }),
+      })
+      const data = await res.json()
+      setHookToast(data.deduplicated ? 'Already in your Hook Book' : 'Saved to Hook Book')
+    } catch {
+      setHookToast('Could not reach the Hook Book (offline)')
+    }
+    setTimeout(() => setHookToast(''), 2600)
+  }
+
+  async function saveHookLine(line) {
+    try {
+      const res = await fetch(`${API_BASE}/api/hookbook/hooks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: line, origin: 'journal', status: 'spark' }),
+      })
+      const data = await res.json()
+      setHookToast(data.deduplicated ? 'Already in your Hook Book' : 'Saved to Hook Book')
+    } catch {
+      setHookToast('Could not reach the Hook Book (offline)')
+    }
+    setTimeout(() => setHookToast(''), 2600)
+  }
+
+  function jumpToBreadcrumb(b) {
+    const ta = editorWrapRef.current?.querySelector('textarea')
+    if (!ta) return
+    ta.focus()
+    const offset = Math.min(b.offset ?? 0, ta.value.length)
+    ta.setSelectionRange(offset, offset)
   }
 
   async function synthesize() {
@@ -89,7 +226,7 @@ export default function JournalPage({ onContinue, onSkip }) {
     try {
       const apiKey  = localStorage.getItem('sci_api_key') || ''
       const provider = localStorage.getItem('sci_provider') || 'claude'
-      const res = await fetch('http://localhost:3001/api/journal/synthesize', {
+      const res = await fetch(`${API_BASE}/api/journal/synthesize`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ entries: toSend, apiKey, provider }),
@@ -106,10 +243,13 @@ export default function JournalPage({ onContinue, onSkip }) {
     setPromptIdx(i => (i + 1) % PROMPTS.length)
     setText('')
     setEmotions([])
+    setBreadcrumbs([])
+    clearDraft()
     setTimerSecs(null)
     setTimerRunning(false)
     setSaved(false)
     setSynthResult(null)
+    setDraftNote('')
   }
 
   function changeLang(next) {
@@ -231,21 +371,59 @@ export default function JournalPage({ onContinue, onSkip }) {
               ))}
             </div>
 
-            {/* Write area — NLP-powered suggestive editor */}
-            <SuggestiveEditor
-              value={text}
-              onChange={setText}
-              placeholder="Start writing. Don't edit. Don't judge. Just let it out..."
-              label="JOURNAL ENTRY"
-              rows={10}
-              showSpectrum={true}
-              showMirror={true}
-              showNextLines={true}
-              focusable={true}
-            />
+            {/* Write area — NLP-powered suggestive editor.
+                Selection is read after mouse-up only; nothing intercepts keys. */}
+            <div className={styles.editorWrap} ref={editorWrapRef} onMouseUp={handleEditorMouseUp}>
+              <SuggestiveEditor
+                value={text}
+                onChange={setText}
+                placeholder="Start writing. Don't edit. Don't judge. Just let it out..."
+                label="JOURNAL ENTRY"
+                rows={10}
+                showSpectrum={true}
+                showMirror={true}
+                showNextLines={true}
+                focusable={true}
+              />
+            </div>
+
+            {selection && (
+              <button
+                className={styles.extractBtn}
+                style={{ left: selection.x, top: selection.y }}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={extractSelection}
+              >
+                + Extract to Hook Book
+              </button>
+            )}
+            {hookToast && <div className={styles.hookToast}>{hookToast}</div>}
+
+            {/* Emotion breadcrumbs — click to jump to that point in the draft. */}
+            {breadcrumbs.length > 0 && (
+              <div className={styles.breadcrumbStrip} aria-label="Emotion timeline">
+                <span className={styles.breadcrumbLabel}>FLOW</span>
+                {breadcrumbs.map((b, i) => {
+                  const intensity = Math.min(1, (b.emotions.length / 3) * 0.7 + b.words / 400)
+                  return (
+                    <button
+                      key={i}
+                      className={styles.breadcrumb}
+                      style={{ height: `${8 + intensity * 20}px` }}
+                      title={`${new Date(b.at).toLocaleTimeString()} · ${b.words} words${b.emotions.length ? ' · ' + b.emotions.join(', ') : ''}`}
+                      onClick={() => jumpToBreadcrumb(b)}
+                      aria-label={`Jump to ${b.words} words at ${new Date(b.at).toLocaleTimeString()}`}
+                    />
+                  )
+                })}
+              </div>
+            )}
 
             <div className={styles.writeFooter}>
-              <span className={styles.wordCount}>{text.trim() ? text.trim().split(/\s+/).length : 0} {ui.words}</span>
+              <span className={styles.wordCount}>
+                {text.trim() ? text.trim().split(/\s+/).length : 0} {ui.words}
+                {draftNote && <span className={styles.draftNote}> · {draftNote}</span>}
+              </span>
 
               <div className={styles.writeActions}>
                 <button
@@ -287,6 +465,35 @@ export default function JournalPage({ onContinue, onSkip }) {
                   </div>
                 </div>
 
+                <div className={styles.synthMetaRow}>
+                  {synthResult.pireStage && (
+                    <span className={styles.synthChip}>PIRE · {synthResult.pireStage}</span>
+                  )}
+                  {synthResult.languageMix && (
+                    <span className={styles.synthChip}>
+                      {['english', 'kiswahili', 'sheng']
+                        .filter(k => synthResult.languageMix[k])
+                        .map(k => k === 'kiswahili' ? 'SW' : k.slice(0, 2).toUpperCase())
+                        .join(' / ')}
+                    </span>
+                  )}
+                  {typeof synthResult.hooksAddedToBook === 'number' && (
+                    <span className={styles.synthChipGreen}>+{synthResult.hooksAddedToBook} hook(s)</span>
+                  )}
+                </div>
+
+                {synthResult.duality && (synthResult.duality.what || synthResult.duality.whatNot) && (
+                  <div className={styles.synthSection}>
+                    <span className={styles.synthFieldLabel}>DUALITY</span>
+                    {synthResult.duality.what && (
+                      <p className={styles.synthText}><strong className={styles.synthWhat}>CLAIM</strong> {synthResult.duality.what}</p>
+                    )}
+                    {synthResult.duality.whatNot && (
+                      <p className={styles.synthText}><strong className={styles.synthWhatNot}>REFUSE</strong> {synthResult.duality.whatNot}</p>
+                    )}
+                  </div>
+                )}
+
                 {synthResult.mainIdea && (
                   <div className={styles.synthSection}>
                     <span className={styles.synthFieldLabel}>MAIN IDEA →</span>
@@ -305,7 +512,22 @@ export default function JournalPage({ onContinue, onSkip }) {
                     <p className={styles.synthText}>{synthResult.socialConflict}</p>
                   </div>
                 )}
-                {synthResult.hookSuggestion && (
+                {synthResult.highVoltageLines?.length > 0 ? (
+                  <div className={styles.synthSection}>
+                    <span className={styles.synthFieldLabel}>HIGH-VOLTAGE LINES</span>
+                    {synthResult.highVoltageLines.map((line, i) => (
+                      <div key={i} className={styles.voltageRow}>
+                        <span className={styles.voltageScore}>{Math.round((line.score || 0) * 100)}</span>
+                        <p className={[styles.synthText, styles.synthHook].join(' ')}>"{line.text}"</p>
+                        <button
+                          className={styles.voltageAdd}
+                          onClick={() => saveHookLine(line.text)}
+                          title="Save to Hook Book"
+                        >+</button>
+                      </div>
+                    ))}
+                  </div>
+                ) : synthResult.hookSuggestion && (
                   <div className={styles.synthSection}>
                     <span className={styles.synthFieldLabel}>HOOK CANDIDATE →</span>
                     <p className={[styles.synthText, styles.synthHook].join(' ')}>"{synthResult.hookSuggestion}"</p>

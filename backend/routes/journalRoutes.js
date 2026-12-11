@@ -15,6 +15,8 @@ const express = require('express');
 const router = express.Router();
 const { extractHooks }  = require('../../engine/hookExtractor');
 const hookbookStore     = require('../../engine/hookbookStore');
+const { synthesizeJournal } = require('../../engine/journalSynthesizer');
+const { detectLanguageMix } = require('../../engine/identityParser');
 
 
 const fs   = require('fs');
@@ -113,16 +115,19 @@ function detectTemporalMarkers(text) {
   };
 }
 
-function buildMetadata(text, emotions) {
+function buildMetadata(text, emotions, breadcrumbs = []) {
   const wordCount = text.trim().split(/\s+/).length;
   const sentences = text.split(/[.!?]+/).filter(s => s.trim()).length;
-  
+  const lang = detectLanguageMix(text);
+
   return {
     wordCount,
     sentenceCount: sentences,
     emotionCount: emotions.length,
     temporalMarkers: detectTemporalMarkers(text),
-    languageDetected: 'en',  // TODO: Add ML language detection
+    languageDetected: lang.sheng ? 'sheng+en' : lang.kiswahili ? 'sw+en' : 'en',
+    languageMix: lang,
+    breadcrumbs: Array.isArray(breadcrumbs) ? breadcrumbs.slice(-120) : [],
     timestamp: Date.now(),
   };
 }
@@ -137,7 +142,7 @@ function buildMetadata(text, emotions) {
  */
 router.post('/entries', (req, res) => {
   try {
-    const { text, emotions, promptIdx, timestamp } = req.body;
+    const { text, emotions, promptIdx, timestamp, breadcrumbs } = req.body;
     
     const validation = validateEntry({ text, emotions, promptIdx });
     if (!validation.valid) {
@@ -145,7 +150,7 @@ router.post('/entries', (req, res) => {
     }
     
     const entryId = generateUUID();
-    const metadata = buildMetadata(text, emotions);
+    const metadata = buildMetadata(text, emotions, breadcrumbs);
     
     const entry = {
       entryId,
@@ -205,26 +210,40 @@ router.get('/entries', (req, res) => {
  */
 router.post('/synthesize', (req, res) => {
   try {
-    const { entryIds, forceRefresh, text, emotions } = req.body;
+    const { entryIds, forceRefresh, text, emotions, entries } = req.body;
 
     // If raw text+emotions sent directly (from CockpitV5 journal zone), auto-save first
     if (text && text.trim().length >= 5) {
       const autoEmotions = (Array.isArray(emotions) && emotions.length > 0) ? emotions : ['sadness'];
       const autoId = 'entry_' + Date.now() + '_auto';
-      const autoMeta = {
-        wordCount: text.trim().split(/\s+/).length,
-        sentenceCount: text.split(/[.!?]+/).filter(s => s.trim()).length,
-        emotionCount: autoEmotions.length,
-        temporalMarkers: { past: 0.33, present: 0.34, future: 0.33 },
-        languageDetected: 'en',
+      journalStore[autoId] = {
+        entryId: autoId,
+        text: text.trim(),
+        emotions: autoEmotions,
+        promptIdx: 0,
         timestamp: Date.now(),
+        metadata: buildMetadata(text, autoEmotions),
       };
-      journalStore[autoId] = { entryId: autoId, text: text.trim(), emotions: autoEmotions, promptIdx: 0, timestamp: Date.now(), metadata: autoMeta };
       saveJournalStore();
     }
-    
+
+    // Client-held entries (JournalPage keeps entries in localStorage) take
+    // precedence. This is the path the UI actually uses: without it the server
+    // synthesised an empty store and returned nothing.
     let entriesToSynthesize = [];
-    if (entryIds && Array.isArray(entryIds)) {
+    if (Array.isArray(entries) && entries.length) {
+      entriesToSynthesize = entries
+        .map((e, i) => ({
+          entryId: e.entryId || `inline_${i}`,
+          text: String(e.text || '').trim(),
+          emotions: Array.isArray(e.emotions) ? e.emotions : [],
+          promptIdx: Number.isInteger(e.promptIdx) ? e.promptIdx : 0,
+          timestamp: e.timestamp || Date.now(),
+          metadata: e.metadata && typeof e.metadata === 'object' ? e.metadata : {},
+        }))
+        .filter(e => e.text)
+        .sort((a, b) => a.timestamp - b.timestamp);
+    } else if (entryIds && Array.isArray(entryIds)) {
       entriesToSynthesize = entryIds
         .map(id => journalStore[id])
         .filter(Boolean);
@@ -245,100 +264,81 @@ router.post('/synthesize', (req, res) => {
       });
     }
     
-    // Aggregate emotions
-    const emotionFreq = {};
-    entriesToSynthesize.forEach(e => {
-      e.emotions.forEach(em => {
-        emotionFreq[em] = (emotionFreq[em] || 0) + 1;
-      });
-    });
-    
-    const primaryEmotion = Object.entries(emotionFreq)
-      .sort(([, a], [, b]) => b - a)[0]?.[0] || 'sadness';
-    const secondaryEmotions = Object.entries(emotionFreq)
-      .sort(([, a], [, b]) => b - a)
-      .slice(1, 3)
-      .map(([e]) => e);
-    
-    // Aggregate temporal markers
-    const temporalMarkers = entriesToSynthesize
-      .map(e => e.metadata.temporalMarkers)
-      .reduce((acc, cur) => ({
-        past: (acc.past || 0) + cur.past,
-        present: (acc.present || 0) + cur.present,
-        future: (acc.future || 0) + cur.future,
-      }), { past: 0, present: 0, future: 0 });
-    
-    const count = entriesToSynthesize.length;
-    const temporalProfile = {
-      past: temporalMarkers.past / count,
-      present: temporalMarkers.present / count,
-      future: temporalMarkers.future / count,
-    };
-    
-    // Extract themes (simple keyword extraction)
-    const allText = entriesToSynthesize.map(e => e.text).join(' ').toLowerCase();
-    const subThemes = [];
-    if (allText.includes('strength') || allText.includes('power') || allText.includes('strong')) {
-      subThemes.push('Strength');
-    }
-    if (allText.includes('family') || allText.includes('belong')) {
-      subThemes.push('Belonging');
-    }
-    if (allText.includes('transform') || allText.includes('change') || allText.includes('growth')) {
-      subThemes.push('Transformation');
-    }
-    if (allText.includes('resist') || allText.includes('defian') || allText.includes('refuse')) {
-      subThemes.push('Resistance');
-    }
-    if (allText.includes('freedom') || allText.includes('free') || allText.includes('liberat')) {
-      subThemes.push('Freedom');
-    }
-    
-    // Recommend archetype based on emotions
-    const archetype = primaryEmotion === 'rage' || primaryEmotion === 'defiance'
-      ? 'Defiant'
-      : primaryEmotion === 'sadness' || primaryEmotion === 'shame'
-        ? 'Wounded'
-        : primaryEmotion === 'peace' || primaryEmotion === 'hope'
-          ? 'Sage'
-          : 'Seeker';
-    
-    // Auto-extract hooks from synthesized entries (KOKI Phase 2)
+    // Deterministic synthesis (offline-safe). ML is optional.
+    const syn = synthesizeJournal(entriesToSynthesize);
+
+    // High-voltage lines feed the Hook Book (3–5 lines).
+    let _hooksAdded = 0;
+    let _hooksExtracted = [];
     try {
       const allText = entriesToSynthesize.map(e => e.text).join('\n');
-      const extractedHooks = extractHooks(allText);
-      const added = hookbookStore.addHooks(extractedHooks, 'journal');
-      var _hooksAdded = added;
-      var _hooksExtracted = extractedHooks.slice(0, 5);
+      const candidates = extractHooks(allText);
+      const byText = new Map(candidates.map(h => [h.text.toLowerCase().trim(), h]));
+      _hooksExtracted = syn.highVoltageLines.map(line => {
+        const match = byText.get(line.text.toLowerCase().trim());
+        return match || {
+          text: line.text,
+          confidence: line.score,
+          features: {
+            sentence_type: /\?/.test(line.text) ? 'interrogative' : 'declarative',
+            emotional_weight: line.score,
+            repetition_score: 0,
+            temporal_stance: 'present',
+            pronoun_type: 'I',
+            word_count: line.text.split(/\s+/).length,
+          },
+        };
+      });
+      _hooksAdded = hookbookStore.addHooks(_hooksExtracted, 'journal');
     } catch (hookErr) {
       console.warn('Hook extraction error (non-fatal):', hookErr.message);
-      var _hooksAdded = 0;
-      var _hooksExtracted = [];
     }
 
+    const { duality } = syn;
+    const mainIdea = `Theme emerging from your recent entries: ${syn.subThemes.join(', ') || 'Personal growth'}`;
+    const emotionalTruth = duality.what || `Your primary emotional landscape: ${syn.primaryEmotion}`;
+    const socialConflict = duality.whatNot
+      ? `What you refuse: ${duality.whatNot}`
+      : `You've been exploring how you relate to ${syn.subThemes.length > 0 ? syn.subThemes[0].toLowerCase() : 'identity'}`;
+
     res.json({
+      // New nested contract (preferred by API consumers)
       cockpitPrefill: {
-        mainIdea: `Theme emerging from your recent entries: ${subThemes.join(', ') || 'Personal growth'}`,
-        emotionalTruth: `Your primary emotional landscape: ${primaryEmotion}`,
-        socialConflict: `You\'ve been exploring how you relate to ${subThemes.length > 0 ? subThemes[0].toLowerCase() : 'identity'}`,
-        subThemes,
-        primaryEmotion,
-        secondaryEmotions,
+        mainIdea,
+        emotionalTruth,
+        socialConflict,
+        subThemes: syn.subThemes,
+        primaryEmotion: syn.primaryEmotion,
+        secondaryEmotions: syn.secondaryEmotions,
+        duality,
+        pireStage: syn.pireStage,
+        languageMix: syn.languageMix,
+        recommendedArchetype: syn.recommendedArchetype,
       },
-      archetypeRecommendation: archetype,
-      temporalProfile,
-      contradictions: [],  // TODO: Implement contradiction detection
-      extractedHooks:      _hooksExtracted || [],
-      hooksAddedToBook:    _hooksAdded || 0,
-      emotionTrajectory: {
-        last7Days: entriesToSynthesize.map(e => ({
-          date: new Date(e.timestamp).toISOString().split('T')[0],
-          dominantEmotions: e.emotions,
-          score: e.metadata.emotionCount,
-        })),
-        trend: 'stable',  // TODO: Calculate trend
-      },
+      // Flat compatibility fields (existing JournalPage / Cockpit clients)
+      archetype: syn.recommendedArchetype,
+      dominantEmotion: syn.primaryEmotion,
+      mainIdea,
+      emotionalTruth,
+      socialConflict,
+      hookSuggestion: syn.highVoltageLines[0]?.text || '',
+      subThemes: syn.subThemes,
+      method: 'rule-based',
+      entryCount: entriesToSynthesize.length,
+
+      // Enriched fields
+      archetypeRecommendation: syn.recommendedArchetype,
+      recommendedArchetype: syn.recommendedArchetype,
+      temporalProfile: syn.temporalProfile,
+      duality,
+      pireStage: syn.pireStage,
+      languageMix: syn.languageMix,
+      highVoltageLines: syn.highVoltageLines,
+      breadcrumbs: syn.breadcrumbs,
+      contradictions: syn.contradictions,
+      extractedHooks: _hooksExtracted,
+      hooksAddedToBook: _hooksAdded,
+      emotionTrajectory: syn.emotionTrajectory,
     });
   } catch (err) {
     res.status(500).json({ error: 'Synthesis failed', message: err.message });
