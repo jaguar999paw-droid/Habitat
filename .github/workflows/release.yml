@@ -43,7 +43,7 @@ jobs:
           zip -r habitat-${{ github.ref_name }}.zip habitat-${{ github.ref_name }}
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: Habitat ${{ github.ref_name }}
           body: |
