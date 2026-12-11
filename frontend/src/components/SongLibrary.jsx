@@ -10,17 +10,18 @@
  *   onRestore {fn}  — (sessionData) => void — restore a session
  */
 import { useState, useEffect } from 'react'
+import { Icon } from './ui'
 import styles from './SongLibrary.module.css'
 
 const BACKEND = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001'
 
-const ARCHETYPE_EMOJI = {
-  'The Defiant':       '⚡', 'The Misunderstood': '🌊',
-  'The Transformer':   '🔥', 'The Seeker':        '🔍',
-  'The Bridge Walker': '🌈', 'The Lone Voice':    '🎤',
-  'The Heir':          '👑', 'The Grounded':      '🌍',
-  'The Observer':      '👁',  Defiant: '⚡', Wounded: '💧',
-  Seeker: '🔍', Witness: '👁', Trickster: '🎭', Confessor: '🕯',
+const ARCHETYPE_ICON = {
+  'The Defiant':       'bolt', 'The Misunderstood': 'wave',
+  'The Transformer':   'flame', 'The Seeker':        'search',
+  'The Bridge Walker': 'bridge', 'The Lone Voice':    'mic',
+  'The Heir':          'crown', 'The Grounded':      'globe',
+  'The Observer':      'eye',  Defiant: 'bolt', Wounded: 'longing',
+  Seeker: 'search', Witness: 'eye', Trickster: 'sparkles', Confessor: 'book',
 }
 
 function formatDate(ts) {
@@ -34,6 +35,23 @@ export default function SongLibrary({ onClose, onRestore }) {
   const [loading,  setLoading]  = useState(true)
   const [error,    setError]    = useState('')
   const [preview,  setPreview]  = useState(null)
+  const [restoring, setRestoring] = useState(false)
+
+  async function restoreSession(session) {
+    if (!session?.id) return
+    setRestoring(true)
+    try {
+      const res = await fetch(`${BACKEND}/api/sessions/${session.id}`)
+      const data = await res.json()
+      if (!res.ok || !data.session) throw new Error(data.error || 'Could not load session')
+      onRestore?.(data.session)
+      onClose()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setRestoring(false)
+    }
+  }
 
   useEffect(() => {
     fetch(`${BACKEND}/api/sessions`)
@@ -52,7 +70,9 @@ export default function SongLibrary({ onClose, onRestore }) {
             <span className={styles.title}>SONG LIBRARY</span>
             <span className={styles.count}>{sessions.length} session{sessions.length !== 1 ? 's' : ''}</span>
           </div>
-          <button className={styles.closeBtn} onClick={onClose}>✕</button>
+          <button className={styles.closeBtn} onClick={onClose} aria-label="Close song library">
+            <Icon name="x" size={15} />
+          </button>
         </div>
 
         {/* Body */}
@@ -61,7 +81,11 @@ export default function SongLibrary({ onClose, onRestore }) {
           {/* Session list */}
           <div className={styles.list}>
             {loading && <div className={styles.state}>Loading sessions…</div>}
-            {error   && <div className={styles.state}>⚠ {error}</div>}
+            {error   && (
+              <div className={styles.state}>
+                <Icon name="alert" size={13} /> {error}
+              </div>
+            )}
             {!loading && !error && sessions.length === 0 && (
               <div className={styles.state}>No saved sessions yet. Generate a song and it'll appear here.</div>
             )}
@@ -72,7 +96,7 @@ export default function SongLibrary({ onClose, onRestore }) {
                 onClick={() => setPreview(s)}
               >
                 <span className={styles.cardEmoji}>
-                  {ARCHETYPE_EMOJI[s.archetype] || '◈'}
+                  <Icon name={ARCHETYPE_ICON[s.archetype] || 'logo'} size={16} />
                 </span>
                 <div className={styles.cardMeta}>
                   <span className={styles.cardArchetype}>{s.archetype || 'Unknown Archetype'}</span>
@@ -92,7 +116,8 @@ export default function SongLibrary({ onClose, onRestore }) {
             ) : (
               <div className={styles.previewContent}>
                 <div className={styles.previewArchetype}>
-                  {ARCHETYPE_EMOJI[preview.archetype] || '◈'} {preview.archetype}
+                  <Icon name={ARCHETYPE_ICON[preview.archetype] || 'logo'} size={20} />
+                  {preview.archetype}
                 </div>
                 {preview.coreMessage && (
                   <p className={styles.previewMsg}>"{preview.coreMessage}"</p>
@@ -100,9 +125,10 @@ export default function SongLibrary({ onClose, onRestore }) {
                 <p className={styles.previewDate}>{formatDate(preview.savedAt)}</p>
                 <button
                   className={styles.restoreBtn}
-                  onClick={() => { onRestore?.(preview); onClose() }}
+                  onClick={() => restoreSession(preview)}
+                  disabled={restoring}
                 >
-                  View Full Session →
+                  {restoring ? 'Loading…' : 'View Full Session →'}
                 </button>
               </div>
             )}

@@ -224,6 +224,29 @@
 
 .keyWarning { font-size: 11px; color: var(--text-muted); font-style: italic; }
 
+.libraryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 4px;
+  padding: 8px 14px;
+  border: 1px solid var(--border, #1e1e28);
+  border-radius: var(--radius-sm, 3px);
+  background: transparent;
+  color: var(--text-muted, #606068);
+  font-family: var(--font-mono, 'Space Mono', monospace);
+  font-size: 9px;
+  letter-spacing: 1.4px;
+  cursor: pointer;
+  transition: color 0.18s, border-color 0.18s, background 0.18s;
+}
+.libraryBtn:hover {
+  color: var(--green, #00ff88);
+  border-color: color-mix(in srgb, var(--green, #00ff88) 45%, var(--border, #1e1e28));
+  background: var(--green-glow2, rgba(0,255,136,0.06));
+}
+
 /* ── Waveform decoration ─────────────────────────────────────────────────── */
 .waveform {
   display: flex; align-items: flex-end; gap: 3px;

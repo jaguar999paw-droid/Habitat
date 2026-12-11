@@ -56,7 +56,18 @@ CI (`.github/workflows/ci.yml`) runs syntax checks, `npm test`, secret scan, and
 
 ## Critical Changes (tracking log)
 
-Every critical change to the architecture, AI-optional contract, security posture, and tooling is recorded here. Newest first. **Date convention:** repo timestamps are ISO; today is 2026-12-03.
+Every critical change to the architecture, AI-optional contract, security posture, and tooling is recorded here. Newest first. **Date convention:** repo timestamps are ISO; today is 2026-12-11.
+
+### Clean-main cleanup: docs quarantine, doc drift, UI gaps, ML stubs (2026-12-11)  ⭐
+
+Four workstreams landed on top of the clean `fix/identity-pipeline` state (now merged to `main`):
+
+1. **Repo hygiene / docs quarantine.** `main` is now built from the clean branch plus remote-only commit `dfa86bd` (research PDFs). The ~45 `.md` files that leaked agent/internal handoff material on `origin/main` — `docs/AGENT_*`, `docs/AI_HANDOFF_V3`, `internal-docs/`, root `BRIEFING/HABITAT_AGENT_*` — are removed from the tracked tree. The four academic research PDFs (`docs/DeepRapper_*`, `From_Joy_*`, `Modelling_Emotion_*`, `Unsupervised_Melody_*`) are retained. Design/architecture docs stay local-only in `.archive-docs/` (git-ignored). **History rewrite (`git filter-repo`) + PAT/SSH rotation are still recommended**, but were **not executed**: `git-filter-repo` is not installed and a force-push rewrite needs explicit confirmation. See `.archive-docs/docs/SECURITY_SWEEP.md`.
+2. **Doc drift corrected.** `README.md`, `.archive-docs/docs/STATUS.md`, and `.archive-docs/docs/IMPLEMENTATION_LOG.md` no longer claim a Studio route, `studioEngine.js`, `dualityEngine.js`, `/api/studio`, or `/api/duality` — none exist in `backend/server.js`. The stale "sync gap" language is replaced with the actual merge state. Duality **as a concept** remains real (`propertyTensionEngine` + `Duality Mode` answer field); there is simply no `/api/duality` endpoint.
+3. **UI gaps.** Added a dependency-free local SVG icon system (`frontend/src/components/ui/`), real `frontend/public/favicon.svg`, a PWA `manifest.webmanifest`, and theme-color metadata (fixes the broken `/vite.svg` 404). Wired the previously orphaned `SongLibrary` into `Landing` + `SongDisplay` with a new `GET /api/sessions/:id` restore endpoint. Added a BPM range tag to `SongDisplay`, surfaced identity drift through the existing `/api/delta` endpoint (`IdentityDelta`), and localized journal prompts/emotion labels into **English, Kiswahili, and Sheng** (`frontend/src/i18n/questions.js`).
+4. **ML stubs filled.** `ml-service/modules/{hook_book,identity,journal}/__init__.py` are now real facades (prosody, identity analysis + drift, journal synthesis + hooks) instead of 0-byte files. Fixed an encoding-corrupted `NLPExtracted` reference in `models/journal_entry.py`.
+
+**Verified:** `npm test` (34/34), `npm run build` (Vite production build). **Still blocked:** Termux phone unreachable (`ssh phone` → no route to `192.168.2.120:8022`), Render backend `/api/health` timed out. Both are documented in `.archive-docs/docs/TERMUX_HABITAT_INSPECTION.md`.
 
 ### AI is optional — first-page blocker removed (2026-12-03)  ⭐
 

@@ -10,6 +10,8 @@
 import { useState } from 'react'
 import GlitchText from '../components/GlitchText'
 import HookBookPanel from '../components/HookBookPanel'
+import IdentityDelta from '../components/IdentityDelta'
+import { Icon, IconButton } from '../components/ui'
 import styles from './SongDisplay.module.css'
 
 const SECTION_COLORS = {
@@ -23,7 +25,18 @@ const SECTION_COLORS = {
   'call-and-response':'var(--green)',
 }
 
-export default function SongDisplay({ song, analysis, model, onRestart }) {
+const BPM_RANGES = {
+  high:          [140, 170],
+  'medium-high': [110, 139],
+  medium:        [80, 109],
+  low:           [60, 79],
+}
+
+function bpmRange(energy) {
+  return BPM_RANGES[energy] || BPM_RANGES.medium
+}
+
+export default function SongDisplay({ song, analysis, model, onRestart, onOpenLibrary }) {
   const [copied,      setCopied]       = useState(false)
   const [view,        setView]         = useState('sections')
   const [sections,    setSections]     = useState(song.sections)
@@ -116,6 +129,8 @@ export default function SongDisplay({ song, analysis, model, onRestart }) {
   const conflictScore  = tp?.conflictScore
   const logicalRel     = tp?.logicalRelation?.relation
   const conflictLabel  = conflictScore >= 0.7 ? 'EXTREME' : conflictScore >= 0.4 ? 'HIGH' : 'MODERATE'
+  const [bpmLo, bpmHi] = bpmRange(song.metadata?.energy || analysis?.persona?.energy)
+  const bpmLabel = song.metadata?.bpm || `${bpmLo}–${bpmHi} BPM`
   const relColor = {
     CONTRADICTION: 'var(--magenta)',
     CONTRARY:      'var(--warning)',
@@ -129,7 +144,10 @@ export default function SongDisplay({ song, analysis, model, onRestart }) {
 
         {/* ── Hero ─────────────────────────────────────────────────────────── */}
         <div className={styles.hero}>
-          <div className={styles.heroBadge}>◈ SCI v2 — EXCAVATED</div>
+          <div className={styles.heroBadge}>
+            <Icon name="logo" size={12} />
+            SCI v2 — EXCAVATED
+          </div>
           <GlitchText
             text={song.metadata.archetype}
             as="h1"
@@ -142,6 +160,7 @@ export default function SongDisplay({ song, analysis, model, onRestart }) {
             <MetaTag v={song.metadata.language} />
             <MetaTag v={song.metadata.structure?.replace(/_/g,' ')} />
             <MetaTag v={`${sections.length} sections`} />
+            <MetaTag v={bpmLabel} icon="timer" />
           </div>
 
           {/* PIRE badge */}
@@ -156,6 +175,8 @@ export default function SongDisplay({ song, analysis, model, onRestart }) {
             </div>
           )}
         </div>
+
+        <IdentityDelta currentParsed={analysis?.parsed} />
 
         {/* ── View toggle ──────────────────────────────────────────────────── */}
         <div className={styles.viewToggle}>
@@ -189,8 +210,9 @@ export default function SongDisplay({ song, analysis, model, onRestart }) {
                       onClick={() => regenerateSection(i)}
                       disabled={!!regenerating[i]}
                       title={`Regenerate (variation ${(seedMap[i]||0)+1})`}
+                      aria-label={`Regenerate ${section.type} section`}
                     >
-                      ↻
+                      <Icon name="refresh" size={14} />
                     </button>
                   </div>
                   <pre className={styles.lyrics}>{section.lyrics}</pre>
@@ -207,11 +229,23 @@ export default function SongDisplay({ song, analysis, model, onRestart }) {
         {/* ── Actions ──────────────────────────────────────────────────────── */}
         <div className={styles.actions}>
           <button className={styles.copyBtn}     onClick={copyToClipboard}>
-            {copied ? '✓ Copied' : '⌘ Copy'}
+            <Icon name={copied ? 'check' : 'copy'} size={14} />
+            {copied ? 'Copied' : 'Copy'}
           </button>
-          <button className={styles.downloadBtn} onClick={downloadTxt}>↓ .txt</button>
-          <button className={styles.saveBtn}     onClick={saveSession}>⬡ Save</button>
-          <button className={styles.restartBtn}  onClick={onRestart}>↺ New Song</button>
+          <button className={styles.downloadBtn} onClick={downloadTxt}>
+            <Icon name="download" size={14} /> .txt
+          </button>
+          <button className={styles.saveBtn}     onClick={saveSession}>
+            <Icon name="save" size={14} /> Save
+          </button>
+          <button className={styles.restartBtn}  onClick={onRestart}>
+            <Icon name="refresh" size={14} /> New Song
+          </button>
+          {onOpenLibrary && (
+            <button className={styles.restartBtn} onClick={onOpenLibrary}>
+              <Icon name="library" size={14} /> Library
+            </button>
+          )}
         </div>
 
         <div className={styles.footer}>
@@ -229,7 +263,7 @@ export default function SongDisplay({ song, analysis, model, onRestart }) {
         onClick={() => setHookOpen(true)}
         title="Open HookBook — lyric analysis"
       >
-        ⊕ HOOKBOOK
+        <Icon name="plus" size={13} /> HOOKBOOK
       </button>
 
       {/* ── HookBook Drawer ───────────────────────────────────────────────── */}
@@ -242,6 +276,11 @@ export default function SongDisplay({ song, analysis, model, onRestart }) {
   )
 }
 
-function MetaTag({ v }) {
-  return <span className={styles.metaTag}>{v}</span>
+function MetaTag({ v, icon }) {
+  return (
+    <span className={styles.metaTag}>
+      {icon && <Icon name={icon} size={10} />}
+      {v}
+    </span>
+  )
 }

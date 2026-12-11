@@ -33,6 +33,7 @@
   pointer-events: none;
 }
 .heroBadge {
+  display: inline-flex; align-items: center; gap: 6px;
   font-family: var(--font-mono);
   font-size: 10px; letter-spacing: 2.5px;
   color: var(--green-dim); text-transform: uppercase;
@@ -55,6 +56,7 @@
 }
 .metaRow { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
 .metaTag {
+  display: inline-flex; align-items: center; gap: 5px;
   font-size: 10px; font-family: var(--font-mono);
   background: var(--surface2); border: 1px solid var(--grey-dark);
   border-radius: 20px; padding: 3px 12px; color: var(--text-dim);
@@ -152,6 +154,7 @@
 /* ── Actions ─────────────────────────────────────────────────────────────── */
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .copyBtn, .downloadBtn, .saveBtn, .restartBtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   flex: 1; min-width: 100px;
   padding: 12px 10px;
   border-radius: var(--radius);
@@ -160,6 +163,7 @@
   letter-spacing: 1px; text-transform: uppercase;
   cursor: pointer; transition: all 0.2s;
 }
+.regenBtn { display: inline-flex; align-items: center; justify-content: center; }
 .copyBtn {
   background: var(--green); color: #000; border: none;
   box-shadow: 0 0 16px var(--green-glow);
@@ -188,6 +192,7 @@
 
 /* ── HookBook FAB ─────────────────────────────────────────────────────────── */
 .hookFab {
+  display: inline-flex; align-items: center; gap: 6px;
   position: fixed;
   bottom: 28px; right: 28px;
   background: var(--surface, #0a0a0f);

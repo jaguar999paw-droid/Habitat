@@ -44,6 +44,30 @@
   display: grid; grid-template-columns: 1fr 1fr;
   border-bottom: 1px solid var(--grey-dark, #1e1e2e);
 }
+
+.langRow {
+  display: flex; gap: 6px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--grey-dark, #1e1e2e);
+}
+.langBtn {
+  flex: 1;
+  background: none;
+  border: 1px solid var(--grey-dark, #1e1e2e);
+  border-radius: 4px;
+  padding: 5px 0;
+  cursor: pointer;
+  font-family: var(--font-mono, 'Space Mono', monospace);
+  font-size: 9px; letter-spacing: 1.2px;
+  color: var(--text-muted, #555);
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.langBtn:hover { color: var(--magenta, #ff2d78); border-color: var(--magenta, #ff2d78); }
+.langActive {
+  color: var(--magenta, #ff2d78);
+  border-color: var(--magenta, #ff2d78);
+  background: rgba(255,45,120,0.08);
+}
 .railTab {
   background: none; border: none; cursor: pointer;
   font-family: var(--font-mono, 'Space Mono', monospace);
@@ -117,6 +141,7 @@
   font-style: italic; margin: 0 0 12px;
 }
 .nextPromptBtn {
+  display: inline-flex; align-items: center; gap: 5px;
   background: none; border: none; cursor: pointer;
   font-family: var(--font-mono, 'Space Mono', monospace);
   font-size: 9px; letter-spacing: 1.5px; color: var(--text-muted, #555);
@@ -143,6 +168,7 @@
 .durPill:disabled { opacity: 0.4; cursor: default; }
 
 .startBtn {
+  display: inline-flex; align-items: center; gap: 6px;
   background: var(--magenta, #ff2d78); color: #000;
   border: none; border-radius: 6px;
   font-family: var(--font-mono, 'Space Mono', monospace);
@@ -172,6 +198,7 @@
   text-transform: uppercase; margin-right: 4px;
 }
 .emoTag {
+  display: inline-flex; align-items: center; gap: 5px;
   background: none; cursor: pointer;
   border: 1px solid var(--grey-dark, #1e1e2e); border-radius: 20px;
   font-size: 11px; padding: 4px 12px; color: var(--text-dim, #aaa);
@@ -200,6 +227,7 @@
 .writeActions { display: flex; gap: 10px; }
 
 .saveBtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   background: none;
   border: 1px solid var(--grey-dark, #1e1e2e); border-radius: 6px;
   color: var(--text-dim, #aaa);
@@ -212,6 +240,7 @@
 .saveDone { border-color: var(--green, #00ff88) !important; color: var(--green, #00ff88) !important; }
 
 .synthBtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   background: var(--magenta, #ff2d78); color: #000;
   border: none; border-radius: 6px;
   font-family: var(--font-mono, 'Space Mono', monospace);

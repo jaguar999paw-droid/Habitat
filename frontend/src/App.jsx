@@ -20,6 +20,7 @@ import CockpitPreview from './pages/CockpitPreview'
 import Generator      from './pages/Generator'
 import SongDisplay    from './pages/SongDisplay'
 import CockpitV5      from './pages/CockpitV5'
+import SongLibrary    from './components/SongLibrary'
 import styles         from './App.module.css'
 
 export default function App() {
@@ -32,6 +33,7 @@ export default function App() {
   const [model,         setModel]         = useState(localStorage.getItem('sci_model') || 'claude-sonnet-4-6')
   const [journalFill,   setJournalFill]   = useState(null)   // from JournalPage synthesis
   const [hookOverrides, setHookOverrides] = useState(null)   // from HookWorksheet
+  const [libraryOpen,   setLibraryOpen]   = useState(false)  // saved-song browser
 
   // Merge journal synthesis + hook overrides into a unified preFill for Cockpit
   const cockpitPreFill = journalFill
@@ -81,6 +83,15 @@ export default function App() {
     setJournalFill(null); setHookOverrides(null)
   }
 
+  // Restore a saved session from the Song Library. Saved sessions are the
+  // spread of the analysis payload + `sections` + `metadata`.
+  function restoreSession(session) {
+    if (!session?.sections || !session?.metadata) return
+    setAnalysis(session)
+    setSong({ sections: session.sections, metadata: session.metadata })
+    setStep(5)
+  }
+
   return (
     <div className={styles.app}>
       {step === 0 && (
@@ -92,6 +103,7 @@ export default function App() {
           onSetProvider={saveProvider}
           model={model}
           onSetModel={saveModel}
+          onOpenLibrary={() => setLibraryOpen(true)}
         />
       )}
       {step === 1 && (
@@ -124,6 +136,14 @@ export default function App() {
           analysis={analysis}
           model={model}
           onRestart={restart}
+          onOpenLibrary={() => setLibraryOpen(true)}
+        />
+      )}
+
+      {libraryOpen && (
+        <SongLibrary
+          onClose={() => setLibraryOpen(false)}
+          onRestore={restoreSession}
         />
       )}
     </div>

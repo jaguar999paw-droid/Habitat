@@ -1,0 +1,17 @@
+{
+  "name": "Habitat — Songwriting Engine",
+  "short_name": "Habitat",
+  "description": "Scientific songwriting through identity excavation.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#040407",
+  "theme_color": "#00ff88",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

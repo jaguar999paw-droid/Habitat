@@ -11,6 +11,7 @@
  */
 import { useState, useEffect } from 'react'
 import GlitchText from '../components/GlitchText'
+import { Icon, IconButton } from '../components/ui'
 import styles from './Landing.module.css'
 
 const PARTICLES = [
@@ -31,7 +32,7 @@ const PARTICLE_DATA = Array.from({ length: 32 }, (_, i) => ({
 
 const PIPELINE = ['Identity', 'Persona', 'Message', 'Structure', 'Song']
 
-export default function Landing({ onStart, apiKey, onSaveApiKey, provider, onSetProvider, model, onSetModel }) {
+export default function Landing({ onStart, apiKey, onSaveApiKey, provider, onSetProvider, model, onSetModel, onOpenLibrary }) {
   const [keyInput,  setKeyInput]  = useState(apiKey)
   const [showKey,   setShowKey]   = useState(false)
   const [igniting,  setIgniting]  = useState(false)
@@ -187,8 +188,9 @@ export default function Landing({ onStart, apiKey, onSaveApiKey, provider, onSet
                 className={styles.eyeBtn}
                 onClick={() => setShowKey(s => !s)}
                 title={showKey ? 'Hide key' : 'Show key'}
+                aria-label={showKey ? 'Hide key' : 'Show key'}
               >
-                {showKey ? '◉' : '○'}
+                <Icon name={showKey ? 'eyeOff' : 'eye'} size={16} />
               </button>
             </div>
             <p className={styles.keyNote}>Stored in your browser. Sent to the local backend (localhost:3001) which calls the AI API — never leaves your machine. Leave empty to run keyless on the built-in engine.</p>
@@ -206,6 +208,13 @@ export default function Landing({ onStart, apiKey, onSaveApiKey, provider, onSet
 
         {!keyInput.trim() && (
           <p className={styles.keyWarning}>No AI key — running keyless on the Habitat engine. AI is optional and applies only at the final songwriting step.</p>
+        )}
+
+        {onOpenLibrary && (
+          <button className={styles.libraryBtn} onClick={onOpenLibrary} type="button">
+            <Icon name="library" size={15} />
+            OPEN SONG LIBRARY
+          </button>
         )}
 
         {/* Bottom waveform art */}

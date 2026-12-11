@@ -11,29 +11,11 @@
 import { useState, useEffect, useRef } from 'react'
 import styles from './JournalPage.module.css'
 import SuggestiveEditor from '../components/SuggestiveEditor'
+import { Icon } from '../components/ui'
+import { LANGUAGES, getPrompts, getEmotions, getUI, EMOTION_ICONS } from '../i18n/questions'
 
 const STORAGE_KEY = 'sci_journal_entries'
-
-const PROMPTS = [
-  { q: 'Who are you NOT?',            sub: 'Rejection clarifies essence. Start with what you refuse to be.' },
-  { q: 'What are you carrying?',      sub: 'Name the weight. Don\'t explain it yet — just name it.' },
-  { q: 'When did you become this?',   sub: 'A moment, a year, an age. When did this version of you arrive?' },
-  { q: 'Where does it hurt?',         sub: 'Not metaphorically. Actually. What part of you is tender right now?' },
-  { q: 'Why is this yours to carry?', sub: 'Who gave it to you? Did you choose it, or was it chosen for you?' },
-  { q: 'How do you defend yourself?', sub: 'What is the armor? The deflection? The performance?' },
-  { q: 'What would you say if no one could hear?', sub: 'Write it. No one can hear this but the engine.' },
-]
-
-const EMOTION_TAGS = [
-  { label: '🔥 Rage',      key: 'rage' },
-  { label: '💔 Sadness',   key: 'sadness' },
-  { label: '💪 Defiance',  key: 'defiance' },
-  { label: '🌿 Peace',     key: 'peace' },
-  { label: '❓ Confusion', key: 'confusion' },
-  { label: '✨ Hope',      key: 'hope' },
-  { label: '🖤 Shame',     key: 'shame' },
-  { label: '🌊 Longing',   key: 'longing' },
-]
+const LANG_KEY = 'sci_language'
 
 const DURATIONS = [5, 10, 15]
 
@@ -49,10 +31,11 @@ function formatDate(ts) {
 }
 
 export default function JournalPage({ onContinue, onSkip }) {
+  const [lang,         setLang]         = useState(() => localStorage.getItem(LANG_KEY) || 'en')
   const [entries,      setEntries]      = useState(() => loadEntries())
   const [text,         setText]         = useState('')
   const [emotions,     setEmotions]     = useState([])
-  const [promptIdx,    setPromptIdx]    = useState(() => Math.floor(Math.random() * PROMPTS.length))
+  const [promptIdx,    setPromptIdx]    = useState(() => Math.floor(Math.random() * getPrompts(lang).length))
   const [duration,     setDuration]     = useState(10)
   const [timerSecs,    setTimerSecs]    = useState(null)   // null = not started
   const [timerRunning, setTimerRunning] = useState(false)
@@ -129,7 +112,16 @@ export default function JournalPage({ onContinue, onSkip }) {
     setSynthResult(null)
   }
 
-  const prompt = PROMPTS[promptIdx]
+  function changeLang(next) {
+    setLang(next)
+    try { localStorage.setItem(LANG_KEY, next) } catch {}
+    setPromptIdx(0)
+  }
+
+  const PROMPTS     = getPrompts(lang)
+  const EMOTION_TAGS = Object.entries(getEmotions(lang)).map(([key, label]) => ({ key, label }))
+  const ui          = getUI(lang)
+  const prompt      = PROMPTS[promptIdx]
   const mins = timerSecs !== null ? Math.floor(timerSecs / 60) : duration
   const secs = timerSecs !== null ? timerSecs % 60 : 0
   const timerDone = timerSecs === 0
@@ -141,13 +133,25 @@ export default function JournalPage({ onContinue, onSkip }) {
         {/* ── Left rail: nav + history ─────────────────────────────────── */}
         <div className={styles.rail}>
           <div className={styles.railHeader}>
-            <span className={styles.railTitle}>JOURNAL</span>
-            <span className={styles.railSub}>{entries.length} entr{entries.length === 1 ? 'y' : 'ies'}</span>
+            <span className={styles.railTitle}>{ui.journal}</span>
+            <span className={styles.railSub}>{entries.length} {ui.entries}</span>
+          </div>
+
+          <div className={styles.langRow} role="group" aria-label="Journal language">
+            {LANGUAGES.map(l => (
+              <button
+                key={l.id}
+                className={[styles.langBtn, lang === l.id ? styles.langActive : ''].join(' ')}
+                onClick={() => changeLang(l.id)}
+                aria-pressed={lang === l.id}
+                title={l.label}
+              >{l.short}</button>
+            ))}
           </div>
 
           <div className={styles.railTabs}>
-            <button className={[styles.railTab, view === 'write'   ? styles.railTabActive : ''].join(' ')} onClick={() => setView('write')}>Write</button>
-            <button className={[styles.railTab, view === 'history' ? styles.railTabActive : ''].join(' ')} onClick={() => setView('history')}>History</button>
+            <button className={[styles.railTab, view === 'write'   ? styles.railTabActive : ''].join(' ')} onClick={() => setView('write')}>{ui.write}</button>
+            <button className={[styles.railTab, view === 'history' ? styles.railTabActive : ''].join(' ')} onClick={() => setView('history')}>{ui.history}</button>
           </div>
 
           {view === 'history' && (
@@ -170,7 +174,7 @@ export default function JournalPage({ onContinue, onSkip }) {
 
           {/* Skip / continue actions */}
           <div className={styles.railActions}>
-            <button className={styles.skipBtn} onClick={onSkip}>Skip Journal →</button>
+            <button className={styles.skipBtn} onClick={onSkip}>{ui.skip}</button>
           </div>
         </div>
 
@@ -183,7 +187,9 @@ export default function JournalPage({ onContinue, onSkip }) {
               <span className={styles.promptNum}>{promptIdx + 1} / {PROMPTS.length}</span>
               <h2 className={styles.promptQ}>{prompt.q}</h2>
               <p className={styles.promptSub}>{prompt.sub}</p>
-              <button className={styles.nextPromptBtn} onClick={nextPrompt}>↻ Different prompt</button>
+              <button className={styles.nextPromptBtn} onClick={nextPrompt}>
+                <Icon name="refresh" size={12} /> {ui.different}
+              </button>
             </div>
 
             {/* Timer controls */}
@@ -200,7 +206,9 @@ export default function JournalPage({ onContinue, onSkip }) {
               </div>
 
               {timerSecs === null ? (
-                <button className={styles.startBtn} onClick={startTimer}>▶ Start Timer</button>
+                <button className={styles.startBtn} onClick={startTimer}>
+                  <Icon name="play" size={12} /> {ui.start}
+                </button>
               ) : (
                 <div className={[styles.timerDisplay, timerDone ? styles.timerDone : timerSecs < 60 ? styles.timerLow : ''].join(' ')}>
                   {String(mins).padStart(2,'0')}:{String(secs).padStart(2,'0')}
@@ -211,13 +219,15 @@ export default function JournalPage({ onContinue, onSkip }) {
 
             {/* Emotion tags */}
             <div className={styles.emotionRow}>
-              <span className={styles.emotionLabel}>TAG WHILE WRITING →</span>
+              <span className={styles.emotionLabel}>{ui.tagWhileWriting}</span>
               {EMOTION_TAGS.map(t => (
                 <button
                   key={t.key}
                   className={[styles.emoTag, emotions.includes(t.key) ? styles.emoTagActive : ''].join(' ')}
                   onClick={() => toggleEmotion(t.key)}
-                >{t.label}</button>
+                >
+                  <Icon name={EMOTION_ICONS[t.key] || 'sparkles'} size={12} /> {t.label}
+                </button>
               ))}
             </div>
 
@@ -235,7 +245,7 @@ export default function JournalPage({ onContinue, onSkip }) {
             />
 
             <div className={styles.writeFooter}>
-              <span className={styles.wordCount}>{text.trim() ? text.trim().split(/\s+/).length : 0} words</span>
+              <span className={styles.wordCount}>{text.trim() ? text.trim().split(/\s+/).length : 0} {ui.words}</span>
 
               <div className={styles.writeActions}>
                 <button
@@ -243,7 +253,8 @@ export default function JournalPage({ onContinue, onSkip }) {
                   onClick={saveEntry}
                   disabled={!text.trim()}
                 >
-                  {saved ? '✓ Saved' : '⬡ Save Entry'}
+                  <Icon name={saved ? 'check' : 'save'} size={13} />
+                  {saved ? ui.saved : ui.save}
                 </button>
 
                 <button
@@ -251,7 +262,8 @@ export default function JournalPage({ onContinue, onSkip }) {
                   onClick={synthesize}
                   disabled={synthesizing || (!text.trim() && entries.length === 0)}
                 >
-                  {synthesizing ? '◌ Synthesizing…' : `⊕ Synthesize${entries.length > 0 ? ` (${Math.min(entries.length, 7)} entries)` : ''}`}
+                  <Icon name="sparkles" size={13} />
+                  {synthesizing ? '…' : `${ui.synthesize}${entries.length > 0 ? ` (${Math.min(entries.length, 7)})` : ''}`}
                 </button>
               </div>
             </div>

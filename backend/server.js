@@ -280,6 +280,21 @@ app.get('/api/sessions', (req, res) => {
   }
 });
 
+// ── Get One Session (for Song Library restore) ───────────────────────────────
+app.get('/api/sessions/:id', (req, res) => {
+  try {
+    const id = String(req.params.id);
+    if (!/^\d{1,16}$/.test(id)) return res.status(400).json({ error: 'Invalid session id' });
+    const filepath = path.join(SESSIONS_DIR, `session-${id}.json`);
+    if (!fs.existsSync(filepath)) return res.status(404).json({ error: 'Session not found' });
+    const session = JSON.parse(fs.readFileSync(filepath, 'utf8'));
+    res.json({ success: true, session });
+  } catch (err) {
+    console.error('Session read error:', err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // ── Session Delta ────────────────────────────────────────────────────────────
 /**
  * POST /api/delta

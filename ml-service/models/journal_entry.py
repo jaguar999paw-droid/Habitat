@@ -129,7 +129,7 @@ class JournalEntry(BaseModel):
     timestamp: datetime = Field(default_factory=datetime.utcnow)
     geospatial: dict = Field(default_factory=lambda: {"lat": None, "lng": None, "place_name": None})
     ambient: AmbientContext = Field(default_factory=AmbientContext)
-    nlp: NLPExtracted = Field(default_factory=NLñxtracted)
+    nlp: NLPExtracted = Field(default_factory=NLPExtracted)
     psychological: PsychologicalProfile = Field(default_factory=PsychologicalProfile)
     fingerprint: LinguisticFingerprint = Field(default_factory=LinguisticFingerprint)
     hook_candidates: List[str] = Field(default_factory=list)
