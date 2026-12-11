@@ -11,7 +11,7 @@
  */
 import { useState, useEffect } from 'react'
 import GlitchText from '../components/GlitchText'
-import { Icon, IconButton } from '../components/ui'
+import { Icon } from '../components/ui'
 import styles from './Landing.module.css'
 
 const PARTICLES = [

@@ -11,7 +11,7 @@ import { useState } from 'react'
 import GlitchText from '../components/GlitchText'
 import HookBookPanel from '../components/HookBookPanel'
 import IdentityDelta from '../components/IdentityDelta'
-import { Icon, IconButton } from '../components/ui'
+import { Icon } from '../components/ui'
 import styles from './SongDisplay.module.css'
 
 const SECTION_COLORS = {
